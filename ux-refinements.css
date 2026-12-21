@@ -1,0 +1,230 @@
+/* MeetBrief AI — restrained product UI refinement */
+
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #202936;
+  --ink-2: #465363;
+  --muted: #758191;
+  --line: #e5e9ee;
+  --line-2: #d7dee6;
+  --blue: #345f83;
+  --blue-soft: #edf3f7;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(25, 38, 52, .045);
+}
+
+body {
+  font-family: Inter, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Navigation */
+.brand-copy strong { font-size: 17px; }
+.nav-item {
+  min-height: 40px;
+  padding: 10px 12px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.nav-item.active { background: #edf2f6; }
+
+.workspace-switch { padding: 11px; }
+.workspace-switch strong { font-size: 12px; }
+.workspace-switch small { font-size: 10px; }
+
+/* Page heading */
+.topbar { height: 62px; }
+.crumb { font-size: 12px; }
+
+.content-wrap {
+  padding-top: 34px;
+  padding-bottom: 42px;
+}
+
+.page-head { margin-bottom: 25px; }
+
+.page-title {
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -.7px;
+  font-weight: 650;
+}
+
+.page-desc {
+  font-size: 12px;
+  line-height: 1.65;
+  max-width: 720px;
+}
+
+.eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.15px;
+}
+
+/* Buttons */
+.btn {
+  padding: 9px 14px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.btn-primary {
+  background: #345f83;
+  border-color: #345f83;
+}
+
+.btn-primary:hover {
+  background: #294c6d;
+}
+
+/* Dashboard */
+.kpi-grid { gap: 14px; }
+.kpi-card {
+  padding: 18px;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.kpi-top { font-size: 11px; }
+
+.kpi-value {
+  font-size: 30px;
+  font-weight: 650;
+  margin-top: 13px;
+}
+
+.kpi-note {
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.panel { padding: 19px; }
+
+.panel-heading { margin-bottom: 16px; }
+
+.panel-heading h2,
+.panel-heading h3 { font-size: 13px; }
+
+.dashboard-grid,
+.split-panels { gap: 16px; }
+
+.split-panels { margin-top: 16px; }
+
+/* Meeting and commitment lists */
+.meeting-line {
+  padding: 13px 0;
+  gap: 12px;
+}
+
+.meeting-line-main strong,
+.commit-main strong { font-size: 11px; }
+
+.meeting-line-main small,
+.commit-main small { font-size: 10px; }
+
+.meeting-date { width: 42px; }
+
+.commit-row {
+  padding: 12px 0;
+  gap: 10px;
+}
+
+/* Tables */
+.data-table th {
+  font-size: 9px;
+  padding: 12px;
+  letter-spacing: .65px;
+}
+
+.data-table td {
+  font-size: 11px;
+  padding: 13px 12px;
+}
+
+.data-table tbody tr:hover { background: #fafbfd; }
+
+.data-table .muted-cell { font-size: 9px; }
+
+.table-action {
+  font-size: 10px;
+  padding: 5px 7px;
+}
+
+/* Forms */
+.form-card { padding: 21px; }
+.form-card h3 { font-size: 13px; }
+
+.field { gap: 6px; margin-bottom: 15px; }
+.field label { font-size: 10px; }
+
+.field input,
+.field textarea,
+.field select,
+.toolbar input,
+.toolbar select {
+  font-size: 12px;
+  padding: 10px 11px;
+  border-radius: 7px;
+}
+
+.field textarea { line-height: 1.6; }
+
+.field-help { font-size: 9px; }
+
+/* Decisions and risks */
+.decision-card { padding: 15px 16px; }
+.decision-title { font-size: 12px; line-height: 1.5; }
+.decision-meta,
+.decision-foot { font-size: 10px; }
+
+.risk-item {
+  padding: 14px;
+  border-radius: 8px;
+}
+
+.risk-item strong { font-size: 11px; }
+.risk-item p { font-size: 10px; line-height: 1.5; }
+
+/* Clear keyboard focus */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid #547f9f;
+  outline-offset: 2px;
+}
+
+/* Responsive layout */
+@media (max-width: 1080px) {
+  .content-wrap { padding: 27px 24px 38px; }
+  .kpi-grid { gap: 11px; }
+}
+
+@media (max-width: 760px) {
+  .content-wrap { padding: 22px 15px 32px; }
+  .page-title { font-size: 24px; }
+  .panel { padding: 15px; }
+  .kpi-card { padding: 13px; }
+  .data-table td,
+  .data-table th { padding: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
