@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f4f5f7" />
+  <meta name="description" content="MeetBrief AI helps teams keep meeting decisions, commitments and dependencies moving." />
+  <title>MeetBrief AI — Decision & Execution Workspace</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="MeetBrief AI home">
+        <span class="brand-mark">mb</span>
+        <span class="brand-copy"><strong>meetbrief</strong><small>DECISION WORKSPACE</small></span>
+      </a>
+      <div class="workspace-switch"><span class="workspace-avatar">N</span><span><strong>Northstar Studio</strong><small>Demo workspace</small></span><span class="chevron">⌄</span></div>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav class="nav-list" id="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="overview"><span class="nav-symbol">▦</span>Overview</button>
+        <button class="nav-item" data-page="meetings"><span class="nav-symbol">▤</span>Meetings <span class="nav-count" id="meeting-nav-count">4</span></button>
+        <button class="nav-item" data-page="decisions"><span class="nav-symbol">◇</span>Decision ledger</button>
+        <button class="nav-item" data-page="commitments"><span class="nav-symbol">☷</span>Commitments <span class="nav-count" id="action-nav-count">6</span></button>
+        <button class="nav-item" data-page="risks"><span class="nav-symbol">△</span>Risk radar</button>
+        <button class="nav-item" data-page="dependencies"><span class="nav-symbol">⇢</span>Dependencies</button>
+        <button class="nav-item" data-page="effectiveness"><span class="nav-symbol">◷</span>Effectiveness</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="sidebar-note"><span class="note-icon">i</span><div><strong>Demo environment</strong><p>Sample records are included. Changes stay in this browser.</p></div></div>
+        <div class="user-row"><span class="user-avatar">MB</span><span><strong>Workspace owner</strong><small>Local demo session</small></span><span class="user-menu">···</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" aria-label="Open navigation">☰</button>
+        <div class="crumb"><span>Northstar Studio</span><b>/</b><strong id="breadcrumb-page">Overview</strong></div>
+        <div class="topbar-right"><span class="save-indicator"><i></i> Saved in this browser</span><button class="topbar-help" id="help-button">Help</button></div>
+      </header>
+      <div class="content-wrap" id="page-content"></div>
+      <footer class="app-footer"><span>MEETBRIEF AI</span><span>DEMO WORKSPACE · SAMPLE RECORDS ARE ILLUSTRATIVE</span></footer>
+    </main>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
