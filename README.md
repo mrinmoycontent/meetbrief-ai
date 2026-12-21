@@ -55,3 +55,4 @@ Before accepting real customer data or selling it as a production SaaS, add and 
 - `public/styles.css` — responsive interface styling
 - `public/app.js` — navigation, sample records, local storage and interactions
 - `wrangler.jsonc` — Cloudflare Worker and static asset configuration
+- Cloudflare deployment trigger
