@@ -1,15 +1,41 @@
+import { createAuth } from "./auth.js";
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // Better Auth endpoints
+    if (
+      url.pathname === "/api/auth" ||
+      url.pathname.startsWith("/api/auth/")
+    ) {
+      try {
+        const auth = createAuth(env);
+        return await auth.handler(request);
+      } catch (error) {
+        console.error("Authentication request failed:", error);
+
+        return Response.json(
+          { error: "Authentication service unavailable" },
+          {
+            status: 500,
+            headers: { "Cache-Control": "no-store" }
+          }
+        );
+      }
+    }
+
+    // Database health check
     if (url.pathname === "/api/health") {
       if (request.method !== "GET") {
         return Response.json(
           { error: "Method not allowed" },
           {
             status: 405,
-            headers: { "Allow": "GET", "Cache-Control": "no-store" }
+            headers: {
+              "Allow": "GET",
+              "Cache-Control": "no-store"
+            }
           }
         );
       }
@@ -23,7 +49,9 @@ export default {
           {
             service: "MeetBrief AI",
             status: "ok",
-            database: result?.ok === 1 ? "connected" : "unavailable"
+            database: result?.ok === 1
+              ? "connected"
+              : "unavailable"
           },
           { headers: { "Cache-Control": "no-store" } }
         );
