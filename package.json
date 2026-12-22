@@ -1,0 +1,14 @@
+{
+  "name": "meetbrief-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "better-auth": "1.7.31"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.2"
+  }
+}
