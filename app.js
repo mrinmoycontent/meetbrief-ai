@@ -1,177 +1,1390 @@
-/* MeetBrief AI v2 — browser-only product demonstration. No recording or transcription features. */
+
+/* MeetBrief — local-first decision and execution workspace.
+   No recording, transcription, network calls, analytics or AI service.
+   Records remain in this browser's localStorage. */
 (() => {
   'use strict';
-  const STORAGE_KEY = 'meetbrief-ai-workspace-v2';
-  const SAMPLE = {
-    meetings: [
-      {id:'MB-2084',title:'Q4 Launch Readiness',date:'21 Dec 2026',team:'Product & Marketing',attendees:6,notes:'The launch checklist is nearly complete. Legal review is still open. The team agreed to hold the release until the revised onboarding copy is approved. Priya will confirm the final date with Legal.',status:'In progress'},
-      {id:'MB-2083',title:'Client Renewal Review',date:'18 Dec 2026',team:'Customer Success',attendees:4,notes:'Renewal proposal needs updated usage figures. Finance will validate the revised discount before the customer discussion next week.',status:'Reviewed'},
-      {id:'MB-2082',title:'Product Operations Weekly',date:'17 Dec 2026',team:'Product',attendees:7,notes:'Support handover remains dependent on the new escalation guide. The team agreed to review the first week of ticket data before changing the process.',status:'Reviewed'},
-      {id:'MB-2081',title:'Regional Sales Planning',date:'15 Dec 2026',team:'Sales',attendees:5,notes:'Territory changes were discussed. The updated coverage map needs regional manager approval before it can be shared.',status:'Reviewed'}
-    ],
-    decisions: [
-      {id:'D-041',title:'Hold the Q4 launch until onboarding copy is approved',meeting:'Q4 Launch Readiness',owner:'Priya Nair',status:'Under review',review:'23 Dec 2026',rationale:'Avoid publishing inconsistent onboarding guidance.'},
-      {id:'D-040',title:'Use the revised renewal discount only after Finance validation',meeting:'Client Renewal Review',owner:'Daniel Roy',status:'Approved',review:'22 Dec 2026',rationale:'Keep the customer proposal within the agreed margin.'},
-      {id:'D-039',title:'Review one week of ticket data before changing support routing',meeting:'Product Operations Weekly',owner:'Maya Das',status:'Approved',review:'24 Dec 2026',rationale:'Base the routing change on an observed support pattern.'},
-      {id:'D-038',title:'Regional coverage map requires manager approval',meeting:'Regional Sales Planning',owner:'',status:'Pending owner',review:'21 Dec 2026',rationale:'Approval is required before the new map is circulated.'}
-    ],
-    actions: [
-      {id:'A-121',task:'Get Legal approval for onboarding copy',owner:'Priya Nair',due:'22 Dec 2026',priority:'High',status:'In progress',meeting:'Q4 Launch Readiness',depends:'Revised copy from Marketing'},
-      {id:'A-120',task:'Validate renewal discount and margin',owner:'Daniel Roy',due:'22 Dec 2026',priority:'High',status:'Open',meeting:'Client Renewal Review',depends:'Updated usage figures'},
-      {id:'A-119',task:'Prepare revised onboarding copy',owner:'Anika Sen',due:'21 Dec 2026',priority:'High',status:'Open',meeting:'Q4 Launch Readiness',depends:''},
-      {id:'A-118',task:'Review first-week ticket data',owner:'Maya Das',due:'24 Dec 2026',priority:'Medium',status:'Open',meeting:'Product Operations Weekly',depends:'Support handover'},
-      {id:'A-117',task:'Get regional coverage map approved',owner:'',due:'20 Dec 2026',priority:'Medium',status:'Blocked',meeting:'Regional Sales Planning',depends:'Regional manager approval'},
-      {id:'A-116',task:'Share renewal proposal with customer',owner:'Daniel Roy',due:'26 Dec 2026',priority:'Medium',status:'Complete',meeting:'Client Renewal Review',depends:'Finance validation'}
-    ],
-    deps: [
-      {id:'X-01',from:'Prepare revised onboarding copy',to:'Get Legal approval for onboarding copy',owner:'Anika Sen',status:'In progress'},
-      {id:'X-02',from:'Updated usage figures',to:'Validate renewal discount and margin',owner:'Finance',status:'Open'},
-      {id:'X-03',from:'Support handover',to:'Review first-week ticket data',owner:'Product Ops',status:'Blocked'}
-    ],
+
+  const qaMode = new URLSearchParams(window.location.search).get('qa') === '1';
+  const STORAGE_KEY = qaMode ? 'meetbrief-ai-workspace-v3-qa' : 'meetbrief-ai-workspace-v3';
+  const LEGACY_KEY = qaMode ? 'meetbrief-ai-workspace-v2-qa' : 'meetbrief-ai-workspace-v2';
+
+  const emptyState = () => ({
+    schemaVersion: 3,
+    workspaceName: 'My workspace',
+    meetings: [],
+    decisions: [],
+    actions: [],
+    deps: [],
     activity: []
-  };
+  });
+
   const clone = value => JSON.parse(JSON.stringify(value));
-  const load = () => { try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); return saved && Array.isArray(saved.meetings) ? {...clone(SAMPLE),...saved} : clone(SAMPLE); } catch { return clone(SAMPLE); } };
+  let storageUnavailable = false;
+
+  const normalizeState = raw => {
+    const clean = emptyState();
+    if (!raw || typeof raw !== 'object') return clean;
+
+    clean.workspaceName =
+      typeof raw.workspaceName === 'string' && raw.workspaceName.trim()
+        ? raw.workspaceName.trim().slice(0, 60)
+        : clean.workspaceName;
+
+    for (const key of ['meetings', 'decisions', 'actions', 'deps', 'activity']) {
+      clean[key] = Array.isArray(raw[key])
+        ? raw[key].filter(item => item && typeof item === 'object' && !Array.isArray(item))
+        : [];
+    }
+    return clean;
+  };
+
+  const load = () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? normalizeState(JSON.parse(raw)) : emptyState();
+    } catch {
+      storageUnavailable = true;
+      return emptyState();
+    }
+  };
+
   let state = load();
   let currentPage = 'overview';
-  let toastTimer;
-  const $ = (selector, root=document) => root.querySelector(selector);
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); updateNavCounts(); } catch { notify('Could not save changes in this browser.'); } };
-  const notify = message => { const box = $('#toast'); box.textContent = message; box.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => box.classList.remove('show'), 2500); };
-  const currentDate = () => new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
-  const pages = {overview:'Overview',meetings:'Meetings','new-meeting':'New meeting',decisions:'Decision ledger',commitments:'Commitments',risks:'Risk radar',dependencies:'Dependencies',effectiveness:'Effectiveness'};
-  const formatDate = value => { if (!value) return ''; const d = new Date(value+'T00:00:00'); return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); };
-  const parseDate = value => { if (!value) return null; const d = new Date(value); return Number.isNaN(d.getTime()) ? null : new Date(d.getFullYear(),d.getMonth(),d.getDate()); };
-  const isOverdue = item => item.status !== 'Complete' && item.due && parseDate(item.due) && parseDate(item.due) < new Date(new Date().toDateString());
-  const tag = value => { const key = String(value||'').toLowerCase(); let cls = 'neutral'; if (['approved','complete','reviewed'].includes(key)) cls='done'; else if (['under review','in progress','open'].includes(key)) cls='open'; else if (['pending owner','blocked','overdue'].includes(key)) cls='blocked'; else if (['pending','at risk'].includes(key)) cls='review'; return `<span class="status ${cls}">${esc(value||'Not set')}</span>`; };
-  const header = (eyebrow,title,desc,actions='') => `<div class="page-head"><div><div class="eyebrow">${esc(eyebrow)}</div><h1 class="page-title">${esc(title)}</h1><p class="page-desc">${esc(desc)}</p></div><div class="head-actions">${actions}</div></div>`;
-  const button = (text, action, primary=false) => `<button class="btn ${primary?'btn-primary':''}" data-action="${esc(action)}">${text}</button>`;
-  const panelHead = (title, action='') => `<div class="panel-heading"><h3>${title}</h3>${action}</div>`;
-  const countOpen = () => state.actions.filter(a=>a.status!=='Complete').length;
-  const countOverdue = () => state.actions.filter(isOverdue).length;
-  const countOwnerMissing = () => state.actions.filter(a=>!a.owner.trim() && a.status!=='Complete').length;
-  const countDecisionMissing = () => state.decisions.filter(d=>!d.owner.trim() || !d.review).length;
-  const recentMeetings = () => state.meetings.slice(0,4);
+  let toastTimer = null;
 
-  function overview(){
-    const actions=state.actions, complete=actions.filter(a=>a.status==='Complete').length, follow=actions.length?Math.round(complete/actions.length*100):0;
-    const meetingRows=recentMeetings().map(m=>`<div class="meeting-line"><div class="meeting-date"><strong>${esc((m.date||'').split(' ')[0]||'—')}</strong><small>${esc((m.date||'').split(' ')[1]||'')}</small></div><div class="meeting-line-main"><strong>${esc(m.title)}</strong><small>${esc(m.team)} · ${m.attendees} attendees</small></div>${tag(m.status)}<button class="table-action" data-open-meeting="${esc(m.id)}">Open</button></div>`).join('');
-    const work=actions.filter(a=>a.status!=='Complete').slice(0,4).map(a=>`<div class="commit-row"><span class="commit-check"></span><div class="commit-main"><strong>${esc(a.task)}</strong><small>${esc(a.owner||'Owner not assigned')} · Due ${esc(a.due)}</small></div>${tag(isOverdue(a)?'Overdue':a.status)}</div>`).join('');
-    const risks=[]; if(countOverdue()) risks.push(`<div class="risk-box"><strong>${countOverdue()} overdue commitment${countOverdue()===1?'':'s'}</strong><p>Review the owner and revised due date before the next check-in.</p></div>`); if(countOwnerMissing()) risks.push(`<div class="risk-box"><strong>${countOwnerMissing()} commitment${countOwnerMissing()===1?'':'s'} without an owner</strong><p>Unassigned work is difficult to follow through. Confirm accountable owners.</p></div>`); if(countDecisionMissing()) risks.push(`<div class="risk-box"><strong>${countDecisionMissing()} decision record${countDecisionMissing()===1?'':'s'} need attention</strong><p>Add an owner or a review date to keep the decision traceable.</p></div>`);
-    return `${header('WORKSPACE','Execution overview','A working view of decisions made, commitments due and issues that could slow delivery.',button('＋ Add meeting','new-meeting',true))}
-      <div class="grid kpi-grid">
-        <section class="card kpi-card"><div class="kpi-top"><span>Meetings logged</span><span class="kpi-icon">▤</span></div><div class="kpi-value">${state.meetings.length}</div><div class="kpi-note">Records in this workspace</div></section>
-        <section class="card kpi-card"><div class="kpi-top"><span>Open commitments</span><span class="kpi-icon">☷</span></div><div class="kpi-value">${countOpen()}</div><div class="kpi-note">${complete} marked complete</div></section>
-        <section class="card kpi-card"><div class="kpi-top"><span>Overdue</span><span class="kpi-icon">◷</span></div><div class="kpi-value">${countOverdue()}</div><div class="kpi-note">Requires owner follow-up</div></section>
-        <section class="card kpi-card"><div class="kpi-top"><span>Decisions to review</span><span class="kpi-icon">◇</span></div><div class="kpi-value">${state.decisions.filter(d=>d.status!=='Approved').length}</div><div class="kpi-note">Awaiting approval or clarification</div></section>
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const esc = value =>
+    String(value ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[c]);
+
+  const notify = message => {
+    const box = $('#toast');
+    box.textContent = storageUnavailable
+      ? 'Browser storage is unavailable. Changes may not survive a refresh; check browser privacy settings.'
+      : message;
+    box.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.remove('show'), 2800);
+  };
+
+  const save = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      storageUnavailable = false;
+      updateNavCounts();
+      updateWorkspaceLabels();
+      return true;
+    } catch (error) {
+      storageUnavailable = true;
+      notify('Could not save. Browser storage may be full or disabled.');
+      console.error(error);
+      return false;
+    }
+  };
+
+  const todayISO = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const dateISO = value => {
+    if (!value) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return String(value);
+
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const formatDate = value => {
+    if (!value) return 'Not set';
+
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T00:00:00`)
+      : new Date(value);
+
+    return Number.isNaN(d.getTime())
+      ? String(value)
+      : d.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        });
+  };
+
+  const isOverdue = item =>
+    item.status !== 'Complete' &&
+    item.due &&
+    dateISO(item.due) &&
+    dateISO(item.due) < todayISO();
+
+  const makeId = prefix =>
+    `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+  const pages = {
+    overview: 'Overview',
+    meetings: 'Meetings',
+    'new-meeting': 'New meeting',
+    decisions: 'Decision ledger',
+    commitments: 'Commitments',
+    risks: 'Risk radar',
+    dependencies: 'Dependencies',
+    effectiveness: 'Effectiveness'
+  };
+
+  const tag = value => {
+    const key = String(value || '').toLowerCase();
+    let cls = 'neutral';
+
+    if (['approved', 'complete', 'reviewed', 'resolved'].includes(key)) cls = 'done';
+    else if (['under review', 'in progress', 'open'].includes(key)) cls = 'open';
+    else if (['pending owner', 'blocked', 'overdue', 'high'].includes(key)) cls = 'blocked';
+    else if (['pending', 'at risk', 'medium'].includes(key)) cls = 'review';
+
+    return `<span class="status ${cls}">${esc(value || 'Not set')}</span>`;
+  };
+
+  const header = (eyebrow, title, desc, actions = '') =>
+    `<div class="page-head">
+      <div>
+        <div class="eyebrow">${esc(eyebrow)}</div>
+        <h1 class="page-title">${esc(title)}</h1>
+        <p class="page-desc">${esc(desc)}</p>
       </div>
-      <div class="grid dashboard-grid">
-        <section class="card panel">${panelHead('Recent meetings',`<button class="text-link" data-go="meetings">View all →</button>`)}<div class="meeting-list">${meetingRows||'<div class="empty-state">No meetings have been added.</div>'}</div></section>
-        <section class="card panel">${panelHead('Commitments needing attention',`<button class="text-link" data-go="commitments">Open tracker →</button>`)}<div class="commit-list">${work||'<div class="empty-state">No open commitments.</div>'}</div></section>
+      <div class="head-actions">${actions}</div>
+    </div>`;
+
+  const button = (text, action, primary = false) =>
+    `<button class="btn ${primary ? 'btn-primary' : ''}" type="button" data-action="${esc(action)}">${text}</button>`;
+
+  const panelHead = (title, action = '') =>
+    `<div class="panel-heading"><h3>${title}</h3>${action}</div>`;
+
+  const countOpen = () =>
+    state.actions.filter(a => a.status !== 'Complete').length;
+
+  const countOverdue = () =>
+    state.actions.filter(isOverdue).length;
+
+  const countOwnerMissing = () =>
+    state.actions.filter(a => !String(a.owner || '').trim() && a.status !== 'Complete').length;
+
+  const countDecisionMissing = () =>
+    state.decisions.filter(d => !String(d.owner || '').trim() || !d.review).length;
+
+  function overview() {
+    const actions = state.actions;
+    const complete = actions.filter(a => a.status === 'Complete').length;
+    const follow = actions.length ? Math.round(complete / actions.length * 100) : 0;
+
+    const meetings = state.meetings
+      .slice()
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+      .slice(0, 4);
+
+    const meetingRows = meetings.map(m =>
+      `<div class="meeting-line">
+        <div class="meeting-date">
+          <strong>${esc((m.date || '').split('-')[2] || '—')}</strong>
+          <small>${esc((m.date || '').split('-')[1] || '')}</small>
+        </div>
+        <div class="meeting-line-main">
+          <strong>${esc(m.title)}</strong>
+          <small>${esc(m.team || 'No team')} · ${esc(m.attendees || 'Attendees not set')}</small>
+        </div>
+        ${tag(m.status || 'Recorded')}
+        <button class="table-action" data-open-meeting="${esc(m.id)}">Open</button>
+      </div>`
+    ).join('');
+
+    const work = actions
+      .filter(a => a.status !== 'Complete')
+      .slice(0, 4)
+      .map(a =>
+        `<div class="commit-row">
+          <span class="commit-check"></span>
+          <div class="commit-main">
+            <strong>${esc(a.task)}</strong>
+            <small>${esc(a.owner || 'Owner not assigned')} · Due ${esc(formatDate(a.due))}</small>
+          </div>
+          ${tag(isOverdue(a) ? 'Overdue' : a.status)}
+        </div>`
+      ).join('');
+
+    const riskHtml = [
+      countOverdue()
+        ? `<div class="risk-box"><strong>${countOverdue()} overdue commitment${countOverdue() === 1 ? '' : 's'}</strong><p>Review the owner and due date.</p></div>`
+        : '',
+      countOwnerMissing()
+        ? `<div class="risk-box"><strong>${countOwnerMissing()} commitment${countOwnerMissing() === 1 ? '' : 's'} without an owner</strong><p>Assign an accountable owner.</p></div>`
+        : '',
+      countDecisionMissing()
+        ? `<div class="risk-box"><strong>${countDecisionMissing()} decision record${countDecisionMissing() === 1 ? '' : 's'} need attention</strong><p>Add an owner or review date.</p></div>`
+        : ''
+    ].filter(Boolean).join('');
+
+    return `${header(
+      'WORKSPACE',
+      'Execution overview',
+      'A live view of your meeting records, decisions and commitments.',
+      button('＋ Add meeting', 'new-meeting', true)
+    )}
+    <div class="grid kpi-grid">
+      <section class="card kpi-card">
+        <div class="kpi-top"><span>Meetings logged</span><span class="kpi-icon">▤</span></div>
+        <div class="kpi-value">${state.meetings.length}</div>
+        <div class="kpi-note">Your workspace records</div>
+      </section>
+      <section class="card kpi-card">
+        <div class="kpi-top"><span>Open commitments</span><span class="kpi-icon">☷</span></div>
+        <div class="kpi-value">${countOpen()}</div>
+        <div class="kpi-note">${complete} marked complete</div>
+      </section>
+      <section class="card kpi-card">
+        <div class="kpi-top"><span>Overdue</span><span class="kpi-icon">◷</span></div>
+        <div class="kpi-value">${countOverdue()}</div>
+        <div class="kpi-note">Requires follow-up</div>
+      </section>
+      <section class="card kpi-card">
+        <div class="kpi-top"><span>Decisions to review</span><span class="kpi-icon">◇</span></div>
+        <div class="kpi-value">${state.decisions.filter(d => d.status !== 'Approved').length}</div>
+        <div class="kpi-note">Awaiting approval or clarification</div>
+      </section>
+    </div>
+
+    <div class="grid dashboard-grid">
+      <section class="card panel">
+        ${panelHead('Recent meetings', `<button class="text-link" data-go="meetings">View all →</button>`)}
+        <div class="meeting-list">
+          ${meetingRows || '<div class="empty-state"><strong>No meetings yet</strong><p>Add your first meeting to begin building a decision trail.</p><button class="btn btn-primary" data-action="new-meeting">Add a meeting</button></div>'}
+        </div>
+      </section>
+      <section class="card panel">
+        ${panelHead('Commitments needing attention', `<button class="text-link" data-go="commitments">Open tracker →</button>`)}
+        <div class="commit-list">
+          ${work || '<div class="empty-state"><strong>No open commitments</strong><p>Action items you add will appear here.</p></div>'}
+        </div>
+      </section>
+    </div>
+
+    <div class="split-panels">
+      <section class="card panel">
+        ${panelHead('Follow-through', '<span class="panel-subtitle">Completed commitments</span>')}
+        <div class="mini-stat"><strong>${follow}%</strong><span>${complete} of ${actions.length} commitments completed</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${follow}%"></div></div>
+        <div class="progress-meta"><span>Completion rate</span><b>${follow}%</b></div>
+      </section>
+      <section class="card panel">
+        ${panelHead('Items to review', `<button class="text-link" data-go="risks">Open risk radar →</button>`)}
+        ${riskHtml || '<div class="empty-state">No current flags. Add records to calculate workspace risks.</div>'}
+      </section>
+    </div>`;
+  }
+
+  const meetingRow = m =>
+    `<tr>
+      <td><strong>${esc(m.title)}</strong><div class="muted-cell">${esc(m.id)} · ${esc(m.team || 'No team')}</div></td>
+      <td>${esc(formatDate(m.date))}</td>
+      <td>${esc(m.attendees || '—')}</td>
+      <td>${tag(m.status || 'Recorded')}</td>
+      <td class="row-actions">
+        <button class="table-action" data-open-meeting="${esc(m.id)}">View</button>
+        <button class="table-action" data-edit-kind="meeting" data-edit-id="${esc(m.id)}">Edit</button>
+        <button class="table-action danger-link" data-delete-kind="meeting" data-delete-id="${esc(m.id)}">Delete</button>
+      </td>
+    </tr>`;
+
+  function meetings() {
+    const rows = state.meetings
+      .slice()
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+      .map(meetingRow)
+      .join('');
+
+    return `${header(
+      'WORKSPACE RECORDS',
+      'Meetings',
+      'Create and maintain meeting records and written notes.',
+      button('＋ Add meeting', 'new-meeting', true)
+    )}
+    <section class="card panel">
+      <div class="toolbar">
+        <input id="meeting-search" placeholder="Search meeting title or team" aria-label="Search meetings">
+        <span class="panel-subtitle">${state.meetings.length} records</span>
       </div>
-      <div class="split-panels">
-        <section class="card panel">${panelHead('Follow-through',`<span class="panel-subtitle">Completed commitments</span>`)}<div class="mini-stat"><strong>${follow}%</strong><span>${complete} of ${actions.length} commitments completed</span></div><div class="progress-track"><div class="progress-fill" style="width:${follow}%"></div></div><div class="progress-meta"><span>Completion rate</span><b>${follow}%</b></div></section>
-        <section class="card panel">${panelHead('Items to review',`<button class="text-link" data-go="risks">Open risk radar →</button>`)}${risks.join('')||'<div class="empty-state">No immediate gaps detected in the sample records.</div>'}</section>
-      </div>`;
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Meeting</th><th>Date</th><th>Attendees</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="meeting-rows">${rows || '<tr><td colspan="5"><div class="empty-state">No meetings saved yet.</div></td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
+    <div class="notice">Notes are stored locally in this browser. Do not enter confidential personal, customer or employee information.</div>`;
   }
 
-  function meetings(){
-    const rows=state.meetings.map(m=>`<tr><td><strong>${esc(m.title)}</strong><div class="muted-cell">${esc(m.id)} · ${esc(m.team)}</div></td><td>${esc(m.date)}</td><td>${m.attendees}</td><td>${tag(m.status)}</td><td><button class="table-action" data-open-meeting="${esc(m.id)}">View notes</button></td></tr>`).join('');
-    return `${header('WORKSPACE RECORDS','Meetings','Store meeting context and written notes. Add decisions and follow-up commitments after each discussion.',button('＋ Add meeting','new-meeting',true))}<section class="card panel"><div class="toolbar"><input id="meeting-search" placeholder="Search meeting title or team" aria-label="Search meetings"><span class="panel-subtitle">${state.meetings.length} records</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Meeting</th><th>Date</th><th>Attendees</th><th>Status</th><th></th></tr></thead><tbody id="meeting-rows">${rows||'<tr><td colspan="5"><div class="empty-state">No meetings saved yet.</div></td></tr>'}</tbody></table></div></section><div class="notice">Meeting notes are stored in this browser in the demo. There is no audio capture, recording upload, transcription or speaker identification.</div>`;
+  function newMeeting() {
+    return `${header(
+      'ADD A RECORD',
+      'New meeting',
+      'Add meeting details and written notes.'
+    )}
+    <div class="form-layout">
+      <section class="card form-card">
+        <h3>Meeting details</h3>
+        ${meetingForm()}
+      </section>
+      <aside class="card side-info">
+        <h3>After you save</h3>
+        <p>Use the meeting record to create a decision trail.</p>
+        <ul>
+          <li>Record decisions and rationale.</li>
+          <li>Assign owners and review dates.</li>
+          <li>Turn agreed next steps into commitments.</li>
+          <li>Link dependent work.</li>
+        </ul>
+        <div class="notice">This version does not connect to an AI service or shared database.</div>
+      </aside>
+    </div>`;
   }
 
-  function newMeeting(){
-    return `${header('ADD A RECORD','New meeting','Add meeting details and paste written notes or discussion points. No recording is required.')}
-      <div class="form-layout"><section class="card form-card"><h3>Meeting details</h3><form id="meeting-form"><div class="field"><label for="meeting-title">Meeting title</label><input id="meeting-title" required maxlength="100" placeholder="e.g. Weekly operations review"></div><div class="form-row"><div class="field"><label for="meeting-date">Date</label><input id="meeting-date" type="date" value="2026-12-21" required></div><div class="field"><label for="meeting-team">Team / department</label><input id="meeting-team" maxlength="70" placeholder="e.g. Product & Operations"></div></div><div class="field"><label for="meeting-attendees">Attendees</label><input id="meeting-attendees" placeholder="Names or team names"></div><div class="field"><label for="meeting-notes">Meeting notes</label><textarea id="meeting-notes" rows="8" placeholder="Paste notes, discussion points, decisions raised and follow-up context…"></textarea><span class="field-help">Use written notes or text prepared elsewhere. This demo stores the text; it does not automatically analyse it.</span></div><div class="form-actions"><button class="btn btn-primary" type="submit">Save meeting</button><button class="btn" type="button" data-go="meetings">Cancel</button></div></form></section>
-      <aside class="card side-info"><h3>After you save</h3><p>Use this record as the source for a clear decision and execution trail.</p><ul><li>Record the decision and its rationale.</li><li>Assign an owner and review date.</li><li>Turn agreed next steps into commitments.</li><li>Link work that depends on another task.</li></ul><div class="notice">Prototype limitation: live AI analysis, user accounts and shared cloud storage are not connected yet.</div></aside></div>`;
+  function meetingForm(m = {}) {
+    return `<form id="meeting-form">
+      <input type="hidden" id="meeting-id" value="${esc(m.id || '')}">
+      <div class="field">
+        <label for="meeting-title">Meeting title</label>
+        <input id="meeting-title" required maxlength="100" value="${esc(m.title || '')}" placeholder="e.g. Weekly operations review">
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="meeting-date">Date</label>
+          <input id="meeting-date" type="date" value="${esc(dateISO(m.date) || todayISO())}" required>
+        </div>
+        <div class="field">
+          <label for="meeting-team">Team / department</label>
+          <input id="meeting-team" maxlength="70" value="${esc(m.team || '')}" placeholder="e.g. Product & Operations">
+        </div>
+      </div>
+      <div class="field">
+        <label for="meeting-attendees">Attendees</label>
+        <input id="meeting-attendees" value="${esc(m.attendees || '')}" placeholder="Names or team names">
+      </div>
+      <div class="field">
+        <label for="meeting-notes">Meeting notes</label>
+        <textarea id="meeting-notes" rows="8" maxlength="20000" placeholder="Written notes, discussion points, decisions raised and follow-up context…">${esc(m.notes || '')}</textarea>
+        <span class="field-help">Text only. No audio recording, upload or transcription.</span>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">${m.id ? 'Save changes' : 'Save meeting'}</button>
+        <button class="btn" type="button" data-action="${m.id ? 'close-modal' : 'go-meetings'}">Cancel</button>
+      </div>
+    </form>`;
   }
 
-  function decisionRows(){return state.decisions.map(d=>`<div class="decision-card"><div class="decision-title">${esc(d.title)}</div><div class="decision-meta">${esc(d.id)} · ${esc(d.meeting)}</div><div class="decision-foot"><span>Owner: <b>${esc(d.owner||'Not assigned')}</b></span><span>Review: <b>${esc(d.review||'Not set')}</b></span><span>${tag(d.status)}</span></div>${d.rationale?`<div class="decision-meta">Rationale: ${esc(d.rationale)}</div>`:''}</div>`).join('');}
-  function decisions(){return `${header('DECISION MEMORY','Decision ledger','Keep a searchable record of what was decided, why it was decided and when it should be reviewed.',button('＋ Record decision','add-decision',true))}<section class="card"><div class="panel" style="padding-bottom:8px">${panelHead('Recorded decisions',`<span class="panel-subtitle">${state.decisions.length} entries</span>`)}</div><div id="decision-list">${decisionRows()||'<div class="empty-state">No decisions have been recorded.</div>'}</div></section><div class="notice">The ledger is a manual record in this prototype. Decision history and multi-user approvals are not yet connected.</div>`;}
+  const decisionCard = d =>
+    `<div class="decision-card">
+      <div class="decision-title">${esc(d.title)}</div>
+      <div class="decision-meta">${esc(d.id)} · ${esc(d.meeting || 'No linked meeting')}</div>
+      <div class="decision-foot">
+        <span>Owner: <b>${esc(d.owner || 'Not assigned')}</b></span>
+        <span>Review: <b>${esc(formatDate(d.review))}</b></span>
+        <span>${tag(d.status)}</span>
+      </div>
+      ${d.rationale ? `<div class="decision-meta">Rationale: ${esc(d.rationale)}</div>` : ''}
+      <div class="record-actions">
+        <button class="table-action" data-edit-kind="decision" data-edit-id="${esc(d.id)}">Edit</button>
+        <button class="table-action danger-link" data-delete-kind="decision" data-delete-id="${esc(d.id)}">Delete</button>
+      </div>
+    </div>`;
 
-  function commitments(){
-    const rows=state.actions.map(a=>`<tr><td><strong>${esc(a.task)}</strong><div class="muted-cell">${esc(a.id)} · ${esc(a.meeting)}</div></td><td>${esc(a.owner||'Not assigned')}</td><td>${esc(a.due||'Not set')}${isOverdue(a)?'<div class="muted-cell" style="color:#a54c4c">Overdue</div>':''}</td><td>${tag(a.priority)}</td><td><select class="status-select" data-action-status="${esc(a.id)}" aria-label="Update status for ${esc(a.task)}"><option ${a.status==='Open'?'selected':''}>Open</option><option ${a.status==='In progress'?'selected':''}>In progress</option><option ${a.status==='Blocked'?'selected':''}>Blocked</option><option ${a.status==='Complete'?'selected':''}>Complete</option></select></td></tr>`).join('');
-    return `${header('EXECUTION TRACKING','Commitments','Track each agreed action with a named owner, a due date and a visible status.',button('＋ Add commitment','add-commitment',true))}<section class="card panel"><div class="toolbar"><input id="commit-search" placeholder="Search task or owner"><select id="commit-filter"><option value="all">All statuses</option><option>Open</option><option>In progress</option><option>Blocked</option><option>Complete</option></select><span class="panel-subtitle">${countOpen()} open · ${countOverdue()} overdue</span></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Commitment</th><th>Owner</th><th>Due date</th><th>Priority</th><th>Status</th></tr></thead><tbody id="commitment-rows">${rows||'<tr><td colspan="5"><div class="empty-state">No commitments yet.</div></td></tr>'}</tbody></table></div></section><div class="notice">Status changes are saved locally in this browser. In a production version, these records need authenticated team access and server-side storage.</div>`;
+  function decisions() {
+    return `${header(
+      'DECISION MEMORY',
+      'Decision ledger',
+      'Keep a record of what was decided, why and when it should be reviewed.',
+      button('＋ Record decision', 'add-decision', true)
+    )}
+    <section class="card">
+      <div class="panel" style="padding-bottom:8px">
+        ${panelHead('Recorded decisions', `<span class="panel-subtitle">${state.decisions.length} entries</span>`)}
+      </div>
+      <div class="toolbar">
+        <input id="decision-search" placeholder="Search decisions, owner or meeting" aria-label="Search decisions">
+      </div>
+      <div id="decision-list">
+        ${state.decisions.map(decisionCard).join('') || '<div class="empty-state">No decisions recorded yet.</div>'}
+      </div>
+    </section>
+    <div class="notice">Decision history and multi-user approvals are not part of this local version.</div>`;
   }
 
-  function risks(){
-    const items=[];
-    state.actions.forEach(a=>{if(a.status==='Complete')return;if(!a.owner)items.push({level:'High',title:`No owner assigned: ${a.task}`,detail:`${a.id} · ${a.meeting}. Assign one accountable person.`});if(isOverdue(a))items.push({level:'High',title:`Past due: ${a.task}`,detail:`Due ${a.due}. Confirm the reason and revised commitment.`});if(a.status==='Blocked')items.push({level:'Medium',title:`Blocked commitment: ${a.task}`,detail:`Dependency: ${a.depends||'Not documented'}. Resolve the blocker or revise the plan.`});});
-    state.decisions.forEach(d=>{if(!d.owner)items.push({level:'Medium',title:`Decision has no owner: ${d.title}`,detail:`${d.id} · ${d.meeting}. Add an owner to keep the review moving.`});if(!d.review)items.push({level:'Low',title:`Decision review date missing: ${d.title}`,detail:`${d.id}. Set a date to revisit the decision.`});});
-    return `${header('EARLY WARNING','Risk radar','Surface gaps that could stop an agreed decision or commitment from moving forward.')}
-      <div class="grid kpi-grid"><section class="card kpi-card"><div class="kpi-top">High priority</div><div class="kpi-value">${items.filter(x=>x.level==='High').length}</div><div class="kpi-note">Overdue or unassigned work</div></section><section class="card kpi-card"><div class="kpi-top">Medium priority</div><div class="kpi-value">${items.filter(x=>x.level==='Medium').length}</div><div class="kpi-note">Blocked or unclear accountability</div></section><section class="card kpi-card"><div class="kpi-top">Low priority</div><div class="kpi-value">${items.filter(x=>x.level==='Low').length}</div><div class="kpi-note">Missing review details</div></section><section class="card kpi-card"><div class="kpi-top">Total flags</div><div class="kpi-value">${items.length}</div><div class="kpi-note">Calculated from demo records</div></section></div>
-      <section class="card panel">${panelHead('Items requiring attention',`<span class="panel-subtitle">Rule-based checks on current records</span>`)}<div class="risk-list">${items.map(i=>`<div class="risk-item"><span class="risk-bar ${i.level==='High'?'high':i.level==='Low'?'low':''}"></span><div><strong>${esc(i.title)}</strong><p>${esc(i.detail)}</p></div>${tag(i.level)}</div>`).join('')||'<div class="empty-state">No current flags. Check again as records change.</div>'}</div></section><div class="notice">These flags are generated by simple rules in the demo, not by an AI model. They are prompts for review, not predictions.</div>`;
+  const commitmentRow = a =>
+    `<tr>
+      <td><strong>${esc(a.task)}</strong><div class="muted-cell">${esc(a.id)} · ${esc(a.meeting || 'No linked meeting')}</div></td>
+      <td>${esc(a.owner || 'Not assigned')}</td>
+      <td>${esc(formatDate(a.due))}${isOverdue(a) ? '<div class="muted-cell overdue-text">Overdue</div>' : ''}</td>
+      <td>${tag(a.priority)}</td>
+      <td>
+        <select class="status-select" data-action-status="${esc(a.id)}" aria-label="Update status for ${esc(a.task)}">
+          <option ${a.status === 'Open' ? 'selected' : ''}>Open</option>
+          <option ${a.status === 'In progress' ? 'selected' : ''}>In progress</option>
+          <option ${a.status === 'Blocked' ? 'selected' : ''}>Blocked</option>
+          <option ${a.status === 'Complete' ? 'selected' : ''}>Complete</option>
+        </select>
+      </td>
+      <td class="row-actions">
+        <button class="table-action" data-edit-kind="commitment" data-edit-id="${esc(a.id)}">Edit</button>
+        <button class="table-action danger-link" data-delete-kind="commitment" data-delete-id="${esc(a.id)}">Delete</button>
+      </td>
+    </tr>`;
+
+  function commitments() {
+    const rows = state.actions.map(commitmentRow).join('');
+
+    return `${header(
+      'EXECUTION TRACKING',
+      'Commitments',
+      'Track each agreed action with an owner, due date and visible status.',
+      button('＋ Add commitment', 'add-commitment', true)
+    )}
+    <section class="card panel">
+      <div class="toolbar">
+        <input id="commit-search" placeholder="Search task or owner" aria-label="Search commitments">
+        <select id="commit-filter" aria-label="Filter commitments">
+          <option value="all">All statuses</option>
+          <option>Open</option>
+          <option>In progress</option>
+          <option>Blocked</option>
+          <option>Complete</option>
+        </select>
+        <span class="panel-subtitle">${countOpen()} open · ${countOverdue()} overdue</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Commitment</th><th>Owner</th><th>Due date</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="commitment-rows">${rows || '<tr><td colspan="6"><div class="empty-state">No commitments yet.</div></td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
+    <div class="notice">Status changes and records are saved locally in this browser.</div>`;
   }
 
-  function dependencies(){
-    const list=state.deps.map(d=>`<div class="dependency-flow"><div class="dependency-node"><small>DEPENDENCY</small><strong>${esc(d.from)}</strong></div><div class="dependency-arrow">→</div><div class="dependency-node"><small>BLOCKED / LINKED WORK</small><strong>${esc(d.to)}</strong><small style="margin-top:5px">Owner: ${esc(d.owner||'Not assigned')} · ${esc(d.status)}</small></div></div>`).join('');
-    return `${header('WORK THAT CONNECTS','Dependencies','Make upstream requirements visible so teams can see what must happen before another task can move.',button('＋ Add dependency','add-dependency',true))}<section class="card panel">${panelHead('Dependency map',`<span class="panel-subtitle">${state.deps.length} links</span>`)}${list||'<div class="empty-state">No dependencies have been added.</div>'}</section><div class="notice">Dependencies are manually recorded in this prototype. Automatic project-plan synchronisation is not connected.</div>`;
+  function buildRisks() {
+    const items = [];
+
+    state.actions.forEach(a => {
+      if (a.status === 'Complete') return;
+
+      if (!String(a.owner || '').trim()) {
+        items.push({
+          level: 'High',
+          title: `No owner assigned: ${a.task}`,
+          detail: `${a.id} · ${a.meeting || 'No meeting'}. Assign one accountable person.`
+        });
+      }
+
+      if (isOverdue(a)) {
+        items.push({
+          level: 'High',
+          title: `Past due: ${a.task}`,
+          detail: `Due ${formatDate(a.due)}. Confirm the reason and revised commitment.`
+        });
+      }
+
+      if (a.status === 'Blocked') {
+        items.push({
+          level: 'Medium',
+          title: `Blocked commitment: ${a.task}`,
+          detail: `Dependency: ${a.depends || 'Not documented'}. Resolve the blocker or revise the plan.`
+        });
+      }
+    });
+
+    state.decisions.forEach(d => {
+      if (!String(d.owner || '').trim()) {
+        items.push({
+          level: 'Medium',
+          title: `Decision has no owner: ${d.title}`,
+          detail: `${d.id} · ${d.meeting || 'No meeting'}. Add an owner.`
+        });
+      }
+
+      if (!d.review) {
+        items.push({
+          level: 'Low',
+          title: `Decision review date missing: ${d.title}`,
+          detail: `${d.id}. Set a review date.`
+        });
+      }
+    });
+
+    return items;
   }
 
-  function effectiveness(){
-    const totalD=state.decisions.length, withOwner=state.decisions.filter(d=>d.owner).length, withReview=state.decisions.filter(d=>d.review).length, done=state.actions.filter(a=>a.status==='Complete').length, total=state.actions.length, ownerRate=total?Math.round(state.actions.filter(a=>a.owner).length/total*100):0, completion=total?Math.round(done/total*100):0, trace=totalD?Math.round((withOwner+withReview)/(2*totalD)*100):0, score=Math.round((completion+ownerRate+trace)/3);
-    return `${header('MEETING OUTCOMES','Effectiveness','A transparent view of whether discussions are producing owned decisions and completed work.',`${button('Export workspace','export')} ${button('Print report','print')}`)}
-      <section class="card panel"><div class="score-layout"><div><div class="eyebrow" style="text-align:center">WORKSPACE FOLLOW-THROUGH INDEX</div><div class="score-circle"><div><strong>${score}</strong><small>OUT OF 100</small></div></div><p class="panel-subtitle" style="text-align:center">Illustrative score from current records</p></div><div><div class="metric-line"><span>Commitments completed</span><strong>${completion}%</strong></div><div class="metric-line"><span>Commitments with an owner</span><strong>${ownerRate}%</strong></div><div class="metric-line"><span>Decision traceability<br><small class="panel-subtitle">Owner and review date recorded</small></span><strong>${trace}%</strong></div><div class="notice">Calculation: average of completion rate, commitment owner coverage and decision traceability. This is a demo metric, not an industry benchmark.</div></div></div></section>
-      <div class="split-panels"><section class="card panel">${panelHead('Decision quality')}<div class="metric-line"><span>Decisions recorded</span><strong>${totalD}</strong></div><div class="metric-line"><span>With an accountable owner</span><strong>${withOwner} / ${totalD}</strong></div><div class="metric-line"><span>With a review date</span><strong>${withReview} / ${totalD}</strong></div></section><section class="card panel">${panelHead('Execution quality')}<div class="metric-line"><span>Total commitments</span><strong>${total}</strong></div><div class="metric-line"><span>Completed</span><strong>${done}</strong></div><div class="metric-line"><span>Overdue</span><strong>${countOverdue()}</strong></div></section></div>`;
+  function risks() {
+    const items = buildRisks();
+
+    return `${header(
+      'EARLY WARNING',
+      'Risk radar',
+      'Flags are calculated from the records in this workspace. Review them with the responsible people.'
+    )}
+    <div class="grid kpi-grid">
+      <section class="card kpi-card"><div class="kpi-top">High priority</div><div class="kpi-value">${items.filter(x => x.level === 'High').length}</div><div class="kpi-note">Overdue or unassigned work</div></section>
+      <section class="card kpi-card"><div class="kpi-top">Medium priority</div><div class="kpi-value">${items.filter(x => x.level === 'Medium').length}</div><div class="kpi-note">Blocked or unclear accountability</div></section>
+      <section class="card kpi-card"><div class="kpi-top">Low priority</div><div class="kpi-value">${items.filter(x => x.level === 'Low').length}</div><div class="kpi-note">Missing review details</div></section>
+      <section class="card kpi-card"><div class="kpi-top">Total flags</div><div class="kpi-value">${items.length}</div><div class="kpi-note">Based on saved records</div></section>
+    </div>
+    <section class="card panel">
+      ${panelHead('Items requiring attention', '<span class="panel-subtitle">Rule-based checks</span>')}
+      <div class="risk-list">
+        ${items.map(i =>
+          `<div class="risk-item">
+            <span class="risk-bar ${i.level === 'High' ? 'high' : i.level === 'Low' ? 'low' : ''}"></span>
+            <div><strong>${esc(i.title)}</strong><p>${esc(i.detail)}</p></div>
+            ${tag(i.level)}
+          </div>`
+        ).join('') || '<div class="empty-state">No current flags. Add records to calculate workspace risks.</div>'}
+      </div>
+    </section>
+    <div class="notice">These are rule-based prompts, not AI predictions or validated risk scores.</div>`;
   }
 
-  function showPage(page){currentPage=pages[page]?page:'overview';$('#breadcrumb-page').textContent=pages[currentPage];$('#sidebar').classList.remove('open');document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===currentPage));$('#page-content').innerHTML=({overview,meetings,'new-meeting':newMeeting,decisions,commitments,risks,dependencies,effectiveness})[currentPage]();window.scrollTo({top:0,behavior:'smooth'});}
-  function updateNavCounts(){$('#meeting-nav-count').textContent=state.meetings.length;$('#action-nav-count').textContent=countOpen();}
-  function closeModal(){$('#modal-root').innerHTML='';}
-  function openModal(title,form){$('#modal-root').innerHTML=`<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h3>${esc(title)}</h3><button class="modal-close" data-action="close-modal" aria-label="Close">×</button></div>${form}</section></div>`;}
-  function decisionModal(){openModal('Record a decision',`<form id="decision-form"><div class="field"><label for="decision-title">Decision</label><textarea id="decision-title" required rows="3" placeholder="What was agreed?"></textarea></div><div class="field"><label for="decision-meeting">Related meeting</label><select id="decision-meeting">${state.meetings.map(m=>`<option>${esc(m.title)}</option>`).join('')}</select></div><div class="form-row"><div class="field"><label for="decision-owner">Owner</label><input id="decision-owner" placeholder="Name"></div><div class="field"><label for="decision-review">Review date</label><input id="decision-review" type="date"></div></div><div class="field"><label for="decision-status">Status</label><select id="decision-status"><option>Under review</option><option>Approved</option><option>Pending owner</option></select></div><div class="field"><label for="decision-rationale">Rationale</label><textarea id="decision-rationale" rows="2" placeholder="Why was this decision made?"></textarea></div><div class="form-actions"><button class="btn btn-primary" type="submit">Save decision</button><button class="btn" type="button" data-action="close-modal">Cancel</button></div></form>`);}
-  function commitmentModal(){openModal('Add a commitment',`<form id="commitment-form"><div class="field"><label for="action-task">Commitment</label><input id="action-task" required placeholder="What needs to happen?"></div><div class="form-row"><div class="field"><label for="action-owner">Owner</label><input id="action-owner" placeholder="Name or team"></div><div class="field"><label for="action-due">Due date</label><input id="action-due" type="date"></div></div><div class="form-row"><div class="field"><label for="action-priority">Priority</label><select id="action-priority"><option>Medium</option><option>High</option><option>Low</option></select></div><div class="field"><label for="action-meeting">Related meeting</label><select id="action-meeting">${state.meetings.map(m=>`<option>${esc(m.title)}</option>`).join('')}</select></div></div><div class="field"><label for="action-depends">Depends on (optional)</label><input id="action-depends" placeholder="Upstream task or approval"></div><div class="form-actions"><button class="btn btn-primary" type="submit">Save commitment</button><button class="btn" type="button" data-action="close-modal">Cancel</button></div></form>`);}
-  function dependencyModal(){openModal('Add a dependency',`<form id="dependency-form"><div class="field"><label for="dep-from">Work that must happen first</label><input id="dep-from" required placeholder="e.g. Finance validation"></div><div class="field"><label for="dep-to">Work that depends on it</label><input id="dep-to" required placeholder="e.g. Send customer proposal"></div><div class="form-row"><div class="field"><label for="dep-owner">Owner / team</label><input id="dep-owner" placeholder="Name or team"></div><div class="field"><label for="dep-status">Status</label><select id="dep-status"><option>Open</option><option>In progress</option><option>Blocked</option></select></div></div><div class="form-actions"><button class="btn btn-primary" type="submit">Save dependency</button><button class="btn" type="button" data-action="close-modal">Cancel</button></div></form>`);}
-  function viewMeeting(id){const m=state.meetings.find(x=>x.id===id);if(!m)return;openModal(m.title,`<div class="metric-line"><span>Meeting ID</span><strong>${esc(m.id)}</strong></div><div class="metric-line"><span>Date</span><strong>${esc(m.date)}</strong></div><div class="metric-line"><span>Team</span><strong>${esc(m.team||'Not set')}</strong></div><div class="metric-line"><span>Attendees</span><strong>${esc(m.attendees)}</strong></div><h4 style="font-size:10px;margin:18px 0 6px">Meeting notes</h4><div style="font-size:10px;line-height:1.7;color:#657383;white-space:pre-wrap">${esc(m.notes||'No notes added.')}</div><div class="form-actions" style="margin-top:18px"><button class="btn btn-primary" data-action="close-modal">Close</button><button class="btn" data-action="go-decisions">Record a decision</button></div>`);}
-  function download(name,content,type='text/plain;charset=utf-8'){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);}
-  function exportReport(){const report={generatedAt:new Date().toISOString(),workspace:'Northstar Studio',meetings:state.meetings,decisions:state.decisions,commitments:state.actions,dependencies:state.deps};download('MeetBrief_Workspace_Export.json',JSON.stringify(report,null,2),'application/json');notify('Workspace export downloaded.');}
+  const dependencyCard = d =>
+    `<div class="dependency-flow">
+      <div class="dependency-node">
+        <small>HAPPENS FIRST</small>
+        <strong>${esc(d.from)}</strong>
+      </div>
+      <div class="dependency-arrow">→</div>
+      <div class="dependency-node">
+        <small>DEPENDS ON IT</small>
+        <strong>${esc(d.to)}</strong>
+        <small class="dependency-meta">Owner: ${esc(d.owner || 'Not assigned')} · ${esc(d.status)}</small>
+      </div>
+      <div class="record-actions">
+        <button class="table-action" data-edit-kind="dependency" data-edit-id="${esc(d.id)}">Edit</button>
+        <button class="table-action danger-link" data-delete-kind="dependency" data-delete-id="${esc(d.id)}">Delete</button>
+      </div>
+    </div>`;
 
-  document.addEventListener('click',event=>{
-    const nav=event.target.closest('[data-page]');if(nav){showPage(nav.dataset.page);return;}
-    const go=event.target.closest('[data-go]');if(go){showPage(go.dataset.go);return;}
-    const open=event.target.closest('[data-open-meeting]');if(open){viewMeeting(open.dataset.openMeeting);return;}
-    const action=event.target.closest('[data-action]');if(action){const a=action.dataset.action;
-      if(a==='new-meeting')showPage('new-meeting');
-      else if(a==='add-decision')decisionModal();
-      else if(a==='add-commitment')commitmentModal();
-      else if(a==='add-dependency')dependencyModal();
-      else if(a==='close-modal')closeModal();
-      else if(a==='backdrop-close'&&event.target===action)closeModal();
-      else if(a==='go-decisions'){closeModal();showPage('decisions');}
-      else if(a==='export')exportReport();
-      else if(a==='print')window.print();
+  function dependencies() {
+    return `${header(
+      'WORK THAT CONNECTS',
+      'Dependencies',
+      'Make upstream requirements visible so teams can see what must happen before work can move.',
+      button('＋ Add dependency', 'add-dependency', true)
+    )}
+    <section class="card panel">
+      ${panelHead('Dependency map', `<span class="panel-subtitle">${state.deps.length} links</span>`)}
+      ${state.deps.map(dependencyCard).join('') || '<div class="empty-state">No dependencies have been added.</div>'}
+    </section>
+    <div class="notice">Dependencies are manually recorded. External project-plan synchronisation is not connected.</div>`;
+  }
+
+  function effectiveness() {
+    const td = state.decisions.length;
+    const ownerD = state.decisions.filter(d => d.owner).length;
+    const reviewD = state.decisions.filter(d => d.review).length;
+    const done = state.actions.filter(a => a.status === 'Complete').length;
+    const total = state.actions.length;
+    const ownerRate = total ? Math.round(state.actions.filter(a => a.owner).length / total * 100) : 0;
+    const completion = total ? Math.round(done / total * 100) : 0;
+    const trace = td ? Math.round((ownerD + reviewD) / (2 * td) * 100) : 0;
+    const score = td || total ? Math.round((completion + ownerRate + trace) / 3) : 0;
+
+    return `${header(
+      'MEETING OUTCOMES',
+      'Effectiveness',
+      'A transparent view of whether discussions are producing owned decisions and completed work.',
+      `${button('Export workspace', 'export')} ${button('Print report', 'print')}`
+    )}
+    <section class="card panel">
+      <div class="score-layout">
+        <div>
+          <div class="eyebrow" style="text-align:center">WORKSPACE FOLLOW-THROUGH INDEX</div>
+          <div class="score-circle"><div><strong>${score}</strong><small>OUT OF 100</small></div></div>
+          <p class="panel-subtitle" style="text-align:center">Illustrative score from current records</p>
+        </div>
+        <div>
+          <div class="metric-line"><span>Commitments completed</span><strong>${completion}%</strong></div>
+          <div class="metric-line"><span>Commitments with an owner</span><strong>${ownerRate}%</strong></div>
+          <div class="metric-line"><span>Decision traceability<br><small class="panel-subtitle">Owner and review date recorded</small></span><strong>${trace}%</strong></div>
+          <div class="notice">Calculation: average of completion rate, commitment owner coverage and decision traceability. This is an illustrative metric, not an industry benchmark.</div>
+        </div>
+      </div>
+    </section>
+    <div class="split-panels">
+      <section class="card panel">
+        ${panelHead('Decision quality')}
+        <div class="metric-line"><span>Decisions recorded</span><strong>${td}</strong></div>
+        <div class="metric-line"><span>With an accountable owner</span><strong>${ownerD} / ${td}</strong></div>
+        <div class="metric-line"><span>With a review date</span><strong>${reviewD} / ${td}</strong></div>
+      </section>
+      <section class="card panel">
+        ${panelHead('Execution quality')}
+        <div class="metric-line"><span>Total commitments</span><strong>${total}</strong></div>
+        <div class="metric-line"><span>Completed</span><strong>${done}</strong></div>
+        <div class="metric-line"><span>Overdue</span><strong>${countOverdue()}</strong></div>
+      </section>
+    </div>`;
+  }
+
+  function showPage(page) {
+    currentPage = pages[page] ? page : 'overview';
+    $('#breadcrumb-page').textContent = pages[currentPage];
+    $('#sidebar').classList.remove('open');
+    $('#mobile-menu').setAttribute('aria-expanded', 'false');
+
+    $$('.nav-item').forEach(n =>
+      n.classList.toggle('active', n.dataset.page === currentPage)
+    );
+
+    const views = {
+      overview,
+      meetings,
+      'new-meeting': newMeeting,
+      decisions,
+      commitments,
+      risks,
+      dependencies,
+      effectiveness
+    };
+
+    $('#page-content').innerHTML = views[currentPage]();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function updateNavCounts() {
+    $('#meeting-nav-count').textContent = state.meetings.length;
+    $('#action-nav-count').textContent = countOpen();
+  }
+
+  function updateWorkspaceLabels() {
+    $('#workspace-name').textContent = state.workspaceName;
+    $('#breadcrumb-workspace').textContent = state.workspaceName;
+    $('.workspace-avatar').textContent = (state.workspaceName.trim()[0] || 'M').toUpperCase();
+  }
+
+  function closeWorkspaceMenu() {
+    $('#workspace-menu').hidden = true;
+    $('#workspace-switch').setAttribute('aria-expanded', 'false');
+  }
+
+  function openModal(title, body) {
+    $('#modal-root').innerHTML = `<div class="modal-backdrop" data-action="backdrop-close">
+      <section class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="modal-head">
+          <h3>${esc(title)}</h3>
+          <button class="modal-close" type="button" data-action="close-modal" aria-label="Close">×</button>
+        </div>
+        ${body}
+      </section>
+    </div>`;
+
+    const focus = $('input:not([type=hidden]),textarea,select,button', $('.modal'));
+    if (focus) focus.focus();
+  }
+
+  function closeModal() {
+    $('#modal-root').innerHTML = '';
+  }
+
+  function meetingOptions(selected = '') {
+    return `<option value="">Not linked</option>
+      ${state.meetings.map(m =>
+        `<option value="${esc(m.title)}" ${m.title === selected ? 'selected' : ''}>${esc(m.title)}</option>`
+      ).join('')}`;
+  }
+
+  function openForm(kind, id = '') {
+    const collection = {
+      meeting: 'meetings',
+      decision: 'decisions',
+      commitment: 'actions',
+      dependency: 'deps'
+    }[kind];
+
+    const item = id ? state[collection].find(x => x.id === id) : null;
+    if (id && !item) {
+      notify('That record could not be found.');
+      return;
+    }
+
+    if (kind === 'meeting') {
+      openModal(item ? 'Edit meeting' : 'Add meeting', meetingForm(item || {}));
+      return;
+    }
+
+    let body = '';
+    let title = '';
+
+    if (kind === 'decision') {
+      title = item ? 'Edit decision' : 'Record a decision';
+
+      body = `<form id="decision-form">
+        <input type="hidden" id="record-id" value="${esc(item?.id || '')}">
+        <div class="field">
+          <label for="decision-title">Decision</label>
+          <textarea id="decision-title" required maxlength="2000" rows="3">${esc(item?.title || '')}</textarea>
+        </div>
+        <div class="field">
+          <label for="decision-meeting">Related meeting</label>
+          <select id="decision-meeting">${meetingOptions(item?.meeting || '')}</select>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="decision-owner">Owner</label>
+            <input id="decision-owner" maxlength="100" value="${esc(item?.owner || '')}">
+          </div>
+          <div class="field">
+            <label for="decision-review">Review date</label>
+            <input id="decision-review" type="date" value="${esc(dateISO(item?.review) || '')}">
+          </div>
+        </div>
+        <div class="field">
+          <label for="decision-status">Status</label>
+          <select id="decision-status">
+            <option ${item?.status === 'Under review' || !item ? 'selected' : ''}>Under review</option>
+            <option ${item?.status === 'Approved' ? 'selected' : ''}>Approved</option>
+            <option ${item?.status === 'Pending owner' ? 'selected' : ''}>Pending owner</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="decision-rationale">Rationale</label>
+          <textarea id="decision-rationale" rows="2" maxlength="3000">${esc(item?.rationale || '')}</textarea>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">${item ? 'Save changes' : 'Save decision'}</button>
+          <button class="btn" type="button" data-action="close-modal">Cancel</button>
+        </div>
+      </form>`;
+    } else if (kind === 'commitment') {
+      title = item ? 'Edit commitment' : 'Add a commitment';
+
+      body = `<form id="commitment-form">
+        <input type="hidden" id="record-id" value="${esc(item?.id || '')}">
+        <div class="field">
+          <label for="action-task">Commitment</label>
+          <input id="action-task" required maxlength="500" value="${esc(item?.task || '')}" placeholder="What needs to happen?">
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="action-owner">Owner</label>
+            <input id="action-owner" maxlength="100" value="${esc(item?.owner || '')}" placeholder="Name or team">
+          </div>
+          <div class="field">
+            <label for="action-due">Due date</label>
+            <input id="action-due" type="date" value="${esc(dateISO(item?.due) || '')}">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="action-priority">Priority</label>
+            <select id="action-priority">
+              <option ${item?.priority === 'Low' ? 'selected' : ''}>Low</option>
+              <option ${item?.priority === 'Medium' || !item ? 'selected' : ''}>Medium</option>
+              <option ${item?.priority === 'High' ? 'selected' : ''}>High</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="action-meeting">Related meeting</label>
+            <select id="action-meeting">${meetingOptions(item?.meeting || '')}</select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="action-status">Status</label>
+            <select id="action-status">
+              <option ${item?.status === 'Open' || !item ? 'selected' : ''}>Open</option>
+              <option ${item?.status === 'In progress' ? 'selected' : ''}>In progress</option>
+              <option ${item?.status === 'Blocked' ? 'selected' : ''}>Blocked</option>
+              <option ${item?.status === 'Complete' ? 'selected' : ''}>Complete</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="action-depends">Depends on (optional)</label>
+            <input id="action-depends" value="${esc(item?.depends || '')}" maxlength="500">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">${item ? 'Save changes' : 'Save commitment'}</button>
+          <button class="btn" type="button" data-action="close-modal">Cancel</button>
+        </div>
+      </form>`;
+    } else {
+      title = item ? 'Edit dependency' : 'Add a dependency';
+
+      body = `<form id="dependency-form">
+        <input type="hidden" id="record-id" value="${esc(item?.id || '')}">
+        <div class="field">
+          <label for="dep-from">Work that must happen first</label>
+          <input id="dep-from" required maxlength="500" value="${esc(item?.from || '')}" placeholder="e.g. Finance validation">
+        </div>
+        <div class="field">
+          <label for="dep-to">Work that depends on it</label>
+          <input id="dep-to" required maxlength="500" value="${esc(item?.to || '')}" placeholder="e.g. Send customer proposal">
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="dep-owner">Owner / team</label>
+            <input id="dep-owner" maxlength="100" value="${esc(item?.owner || '')}">
+          </div>
+          <div class="field">
+            <label for="dep-status">Status</label>
+            <select id="dep-status">
+              <option ${item?.status === 'Open' || !item ? 'selected' : ''}>Open</option>
+              <option ${item?.status === 'In progress' ? 'selected' : ''}>In progress</option>
+              <option ${item?.status === 'Blocked' ? 'selected' : ''}>Blocked</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">${item ? 'Save changes' : 'Save dependency'}</button>
+          <button class="btn" type="button" data-action="close-modal">Cancel</button>
+        </div>
+      </form>`;
+    }
+
+    openModal(title, body);
+  }
+
+  function viewMeeting(id) {
+    const m = state.meetings.find(x => x.id === id);
+    if (!m) return;
+
+    openModal(m.title, `
+      <div class="metric-line"><span>Meeting ID</span><strong>${esc(m.id)}</strong></div>
+      <div class="metric-line"><span>Date</span><strong>${esc(formatDate(m.date))}</strong></div>
+      <div class="metric-line"><span>Team</span><strong>${esc(m.team || 'Not set')}</strong></div>
+      <div class="metric-line"><span>Attendees</span><strong>${esc(m.attendees || 'Not set')}</strong></div>
+      <h4 style="margin:18px 0 6px">Meeting notes</h4>
+      <div class="meeting-note-content">${esc(m.notes || 'No notes added.')}</div>
+      <div class="form-actions">
+        <button class="btn btn-primary" data-action="close-modal">Close</button>
+        <button class="btn" data-edit-kind="meeting" data-edit-id="${esc(m.id)}">Edit meeting</button>
+      </div>
+    `);
+  }
+
+  function deleteRecord(kind, id) {
+    const map = {
+      meeting: ['meetings', 'meeting'],
+      decision: ['decisions', 'decision'],
+      commitment: ['actions', 'commitment'],
+      dependency: ['deps', 'dependency']
+    };
+
+    const [key, label] = map[kind] || [];
+    if (!key) return;
+
+    const item = state[key].find(x => x.id === id);
+    if (!item) return;
+
+    const name = item.title || item.task || item.from || label;
+
+    if (!window.confirm(
+      `Delete this ${label}?\n\n${name}\n\nThis cannot be undone. Export your workspace first if you need a backup.`
+    )) return;
+
+    state[key] = state[key].filter(x => x.id !== id);
+
+    if (kind === 'meeting') {
+      state.decisions.forEach(d => {
+        if (d.meeting === item.title) d.meeting = '';
+      });
+      state.actions.forEach(a => {
+        if (a.meeting === item.title) a.meeting = '';
+      });
+    }
+
+    save();
+    closeModal();
+    showPage(currentPage);
+    notify(`${label[0].toUpperCase() + label.slice(1)} deleted.`);
+  }
+
+  function download(name, content, type = 'application/json') {
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportReport() {
+    const report = {
+      format: 'meetbrief-workspace',
+      schemaVersion: 3,
+      exportedAt: new Date().toISOString(),
+      ...clone(state)
+    };
+
+    download('MeetBrief_Workspace_Backup.json', JSON.stringify(report, null, 2));
+    notify('Workspace backup downloaded.');
+  }
+
+  function importData(file) {
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      try {
+        const raw = JSON.parse(String(reader.result || ''));
+        const candidate = raw.format === 'meetbrief-workspace' ? raw : raw;
+
+        if (
+          !candidate ||
+          !Array.isArray(candidate.meetings) ||
+          !Array.isArray(candidate.decisions) ||
+          !Array.isArray(candidate.commitments || candidate.actions) ||
+          !Array.isArray(candidate.dependencies || candidate.deps)
+        ) {
+          throw new Error('This file does not contain a valid MeetBrief workspace backup.');
+        }
+
+        const next = normalizeState({
+          ...candidate,
+          actions: candidate.actions || candidate.commitments,
+          deps: candidate.deps || candidate.dependencies
+        });
+
+        if (!window.confirm(
+          'Replace the current workspace with the imported data? Export your current workspace first if you need a backup.'
+        )) return;
+
+        state = next;
+        save();
+        showPage('overview');
+        notify('Workspace imported successfully.');
+      } catch (e) {
+        notify(e.message || 'Could not import this file.');
+      }
+    };
+
+    reader.onerror = () => notify('Could not read the selected file.');
+    reader.readAsText(file);
+  }
+
+  function loadSamples() {
+    if (state.meetings.length || state.decisions.length || state.actions.length || state.deps.length) {
+      notify('Sample data can only be loaded into an empty workspace. Export or clear your current data first.');
+      return;
+    }
+
+    state.meetings = [{
+      id: makeId('MB'),
+      title: 'Weekly operations review',
+      date: todayISO(),
+      team: 'Operations',
+      attendees: '4',
+      notes: 'Example only: review open operational issues and assign owners.',
+      status: 'Recorded'
+    }];
+
+    state.decisions = [{
+      id: makeId('D'),
+      title: 'Review the new handover process after one week',
+      meeting: 'Weekly operations review',
+      owner: 'Operations lead',
+      status: 'Under review',
+      review: todayISO(),
+      rationale: 'Illustrative decision for testing.'
+    }];
+
+    state.actions = [{
+      id: makeId('A'),
+      task: 'Prepare the handover checklist',
+      owner: 'Operations lead',
+      due: todayISO(),
+      priority: 'Medium',
+      status: 'Open',
+      meeting: 'Weekly operations review',
+      depends: ''
+    }];
+
+    state.deps = [];
+    save();
+    showPage('overview');
+    notify('Clearly labelled example records loaded.');
+  }
+
+  function recoverLegacy() {
+    try {
+      const raw = localStorage.getItem(LEGACY_KEY);
+      if (!raw) {
+        notify('No previous MeetBrief browser data was found.');
+        return;
+      }
+
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed.meetings)) throw new Error();
+
+      if (!window.confirm(
+        'Recover the previous browser data into this workspace? Existing current records will be replaced. Export first if needed.'
+      )) return;
+
+      state = normalizeState(parsed);
+      save();
+      showPage('overview');
+      notify('Previous browser data recovered.');
+    } catch {
+      notify('Previous browser data could not be read.');
+    }
+  }
+
+  function renameWorkspace() {
+    openModal('Rename workspace', `
+      <form id="rename-form">
+        <div class="field">
+          <label for="workspace-name-input">Workspace name</label>
+          <input id="workspace-name-input" required maxlength="60" value="${esc(state.workspaceName)}">
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Save name</button>
+          <button class="btn" type="button" data-action="close-modal">Cancel</button>
+        </div>
+      </form>
+    `);
+  }
+
+  function showHelp() {
+    openModal('MeetBrief AI help', `
+      <div class="help-content">
+        <p><strong>MeetBrief AI</strong> helps you keep written meeting records, decisions, commitments and dependencies together.</p>
+        <ol>
+          <li>Add a meeting and save written notes.</li>
+          <li>Record decisions with an owner and review date.</li>
+          <li>Turn agreed work into commitments with an owner, due date and status.</li>
+          <li>Link tasks in Dependencies and review rule-based flags in Risk radar.</li>
+          <li>Export a JSON backup from the workspace menu.</li>
+        </ol>
+        <p><strong>Data and privacy:</strong> this version stores information in this browser only. It does not send notes to an AI service, record audio, transcribe speech, sync to a server or provide accounts. Anyone with access to this browser profile may be able to access its stored data. Avoid confidential or sensitive information.</p>
+        <p>Use <strong>Recover previous browser data</strong> if you need to restore the older local demo's records.</p>
+      </div>
+    `);
+  }
+
+  function refreshMeetings(q = '') {
+    const body = $('#meeting-rows');
+    if (!body) return;
+
+    const rows = state.meetings
+      .filter(m => (`${m.title} ${m.team || ''} ${m.id}`).toLowerCase().includes(q.toLowerCase()))
+      .map(meetingRow)
+      .join('');
+
+    body.innerHTML = rows || '<tr><td colspan="5"><div class="empty-state">No matching meetings.</div></td></tr>';
+  }
+
+  function refreshDecisions(q = '') {
+    const list = $('#decision-list');
+    if (!list) return;
+
+    const rows = state.decisions
+      .filter(d => (`${d.title} ${d.owner || ''} ${d.meeting || ''}`).toLowerCase().includes(q.toLowerCase()))
+      .map(decisionCard)
+      .join('');
+
+    list.innerHTML = rows || '<div class="empty-state">No matching decisions.</div>';
+  }
+
+  function refreshCommitments() {
+    const q = ($('#commit-search')?.value || '').toLowerCase();
+    const status = $('#commit-filter')?.value || 'all';
+
+    const rows = state.actions
+      .filter(a =>
+        (`${a.task} ${a.owner || ''} ${a.meeting || ''}`).toLowerCase().includes(q) &&
+        (status === 'all' || a.status === status)
+      )
+      .map(commitmentRow)
+      .join('');
+
+    const body = $('#commitment-rows');
+    if (body) body.innerHTML = rows || '<tr><td colspan="6"><div class="empty-state">No matching commitments.</div></td></tr>';
+  }
+
+  document.addEventListener('click', event => {
+    const nav = event.target.closest('[data-page]');
+    if (nav) {
+      showPage(nav.dataset.page);
+      return;
+    }
+
+    const go = event.target.closest('[data-go]');
+    if (go) {
+      showPage(go.dataset.go);
+      return;
+    }
+
+    const open = event.target.closest('[data-open-meeting]');
+    if (open) {
+      viewMeeting(open.dataset.openMeeting);
+      return;
+    }
+
+    const edit = event.target.closest('[data-edit-kind]');
+    if (edit) {
+      const { editKind, editId } = edit.dataset;
+      closeModal();
+      openForm(editKind, editId);
+      return;
+    }
+
+    const remove = event.target.closest('[data-delete-kind]');
+    if (remove) {
+      deleteRecord(remove.dataset.deleteKind, remove.dataset.deleteId);
+      return;
+    }
+
+    const action = event.target.closest('[data-action]');
+    if (action) {
+      const a = action.dataset.action;
+
+      if (a === 'new-meeting') showPage('new-meeting');
+      else if (a === 'add-decision') openForm('decision');
+      else if (a === 'add-commitment') openForm('commitment');
+      else if (a === 'add-dependency') openForm('dependency');
+      else if (a === 'close-modal') closeModal();
+      else if (a === 'backdrop-close' && event.target === action) closeModal();
+      else if (a === 'go-meetings') showPage('meetings');
+      else if (a === 'export') {
+        closeWorkspaceMenu();
+        exportReport();
+      }
+      else if (a === 'print') window.print();
+      else if (a === 'rename-workspace') {
+        closeWorkspaceMenu();
+        renameWorkspace();
+      }
+      else if (a === 'load-samples') {
+        closeWorkspaceMenu();
+        loadSamples();
+      }
+      else if (a === 'import-legacy') {
+        closeWorkspaceMenu();
+        recoverLegacy();
+      }
+      else if (a === 'import') {
+        closeWorkspaceMenu();
+        $('#import-file').click();
+      }
+      else if (a === 'clear-data') {
+        closeWorkspaceMenu();
+
+        if (window.confirm(
+          'Permanently clear all records in this browser workspace? Export a backup first if you may need the data.'
+        )) {
+          state = emptyState();
+          save();
+          showPage('overview');
+          notify('Workspace cleared.');
+        }
+      }
+      else if (a === 'help') showHelp();
+
       return;
     }
   });
-  $('#mobile-menu').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
-  $('#help-button').addEventListener('click',()=>notify('Demo only: sample records and browser-local storage. No live AI service is connected.'));
-  $('#page-content').addEventListener('submit',event=>{
-    const form=event.target;event.preventDefault();
-    if(form.id==='meeting-form'){
-      const title=$('#meeting-title').value.trim();if(!title)return;
-      const meeting={id:`MB-${2085+state.meetings.length}`,title,date:formatDate($('#meeting-date').value),team:$('#meeting-team').value.trim(),attendees:$('#meeting-attendees').value.trim()||'Not listed',notes:$('#meeting-notes').value.trim(),status:'In progress'};
-      state.meetings.unshift(meeting);state.activity.unshift({type:'Meeting added',text:title,at:new Date().toISOString()});save();notify('Meeting saved in this browser.');showPage('meetings');
+
+  $('#workspace-switch').addEventListener('click', () => {
+    const menu = $('#workspace-menu');
+    menu.hidden = !menu.hidden;
+    $('#workspace-switch').setAttribute('aria-expanded', String(!menu.hidden));
+  });
+
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.workspace-area')) closeWorkspaceMenu();
+  });
+
+  $('#mobile-menu').addEventListener('click', () => {
+    const open = $('#sidebar').classList.toggle('open');
+    $('#mobile-menu').setAttribute('aria-expanded', String(open));
+  });
+
+  $('#help-button').addEventListener('click', showHelp);
+
+  $('#import-file').addEventListener('change', event => {
+    importData(event.target.files?.[0]);
+    event.target.value = '';
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      closeModal();
+      closeWorkspaceMenu();
+      $('#sidebar').classList.remove('open');
+      $('#mobile-menu').setAttribute('aria-expanded', 'false');
     }
   });
-  $('#modal-root').addEventListener('submit',event=>{
-    const form=event.target;event.preventDefault();
-    if(form.id==='decision-form'){
-      state.decisions.unshift({id:`D-${String(42+state.decisions.length).padStart(3,'0')}`,title:$('#decision-title').value.trim(),meeting:$('#decision-meeting').value,owner:$('#decision-owner').value.trim(),review:formatDate($('#decision-review').value),status:$('#decision-status').value,rationale:$('#decision-rationale').value.trim()});save();closeModal();showPage('decisions');notify('Decision saved.');
-    } else if(form.id==='commitment-form'){
-      const due=$('#action-due').value;state.actions.unshift({id:`A-${122+state.actions.length}`,task:$('#action-task').value.trim(),owner:$('#action-owner').value.trim(),due:formatDate(due),priority:$('#action-priority').value,status:'Open',meeting:$('#action-meeting').value,depends:$('#action-depends').value.trim()});save();closeModal();showPage('commitments');notify('Commitment saved.');
-    } else if(form.id==='dependency-form'){
-      state.deps.unshift({id:`X-${String(state.deps.length+4).padStart(2,'0')}`,from:$('#dep-from').value.trim(),to:$('#dep-to').value.trim(),owner:$('#dep-owner').value.trim(),status:$('#dep-status').value});save();closeModal();showPage('dependencies');notify('Dependency saved.');
+
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    event.preventDefault();
+
+    if (form.id === 'meeting-form') {
+      const id = $('#meeting-id').value;
+      const existing = state.meetings.find(m => m.id === id);
+
+      const record = {
+        id: id || makeId('MB'),
+        title: $('#meeting-title').value.trim(),
+        date: $('#meeting-date').value,
+        team: $('#meeting-team').value.trim(),
+        attendees: $('#meeting-attendees').value.trim(),
+        notes: $('#meeting-notes').value.trim(),
+        status: existing?.status || 'Recorded'
+      };
+
+      if (!record.title || !record.date) {
+        notify('Meeting title and date are required.');
+        return;
+      }
+
+      if (existing) Object.assign(existing, record);
+      else state.meetings.unshift(record);
+
+      save();
+      closeModal();
+      showPage('meetings');
+      notify(existing ? 'Meeting updated.' : 'Meeting saved.');
+    }
+
+    else if (form.id === 'decision-form') {
+      const id = $('#record-id').value;
+      const existing = state.decisions.find(d => d.id === id);
+
+      const record = {
+        id: id || makeId('D'),
+        title: $('#decision-title').value.trim(),
+        meeting: $('#decision-meeting').value,
+        owner: $('#decision-owner').value.trim(),
+        review: $('#decision-review').value,
+        status: $('#decision-status').value,
+        rationale: $('#decision-rationale').value.trim()
+      };
+
+      if (!record.title) {
+        notify('Decision text is required.');
+        return;
+      }
+
+      if (existing) Object.assign(existing, record);
+      else state.decisions.unshift(record);
+
+      save();
+      closeModal();
+      showPage('decisions');
+      notify(existing ? 'Decision updated.' : 'Decision saved.');
+    }
+
+    else if (form.id === 'commitment-form') {
+      const id = $('#record-id').value;
+      const existing = state.actions.find(a => a.id === id);
+
+      const record = {
+        id: id || makeId('A'),
+        task: $('#action-task').value.trim(),
+        owner: $('#action-owner').value.trim(),
+        due: $('#action-due').value,
+        priority: $('#action-priority').value,
+        status: $('#action-status').value,
+        meeting: $('#action-meeting').value,
+        depends: $('#action-depends').value.trim()
+      };
+
+      if (!record.task) {
+        notify('Commitment description is required.');
+        return;
+      }
+
+      if (existing) Object.assign(existing, record);
+      else state.actions.unshift(record);
+
+      save();
+      closeModal();
+      showPage('commitments');
+      notify(existing ? 'Commitment updated.' : 'Commitment saved.');
+    }
+
+    else if (form.id === 'dependency-form') {
+      const id = $('#record-id').value;
+      const existing = state.deps.find(d => d.id === id);
+
+      const record = {
+        id: id || makeId('X'),
+        from: $('#dep-from').value.trim(),
+        to: $('#dep-to').value.trim(),
+        owner: $('#dep-owner').value.trim(),
+        status: $('#dep-status').value
+      };
+
+      if (!record.from || !record.to) {
+        notify('Both dependency fields are required.');
+        return;
+      }
+
+      if (existing) Object.assign(existing, record);
+      else state.deps.unshift(record);
+
+      save();
+      closeModal();
+      showPage('dependencies');
+      notify(existing ? 'Dependency updated.' : 'Dependency saved.');
+    }
+
+    else if (form.id === 'rename-form') {
+      const name = $('#workspace-name-input').value.trim();
+
+      if (!name) {
+        notify('Enter a workspace name.');
+        return;
+      }
+
+      state.workspaceName = name.slice(0, 60);
+      save();
+      closeModal();
+      showPage(currentPage);
+      notify('Workspace renamed.');
     }
   });
-  $('#page-content').addEventListener('change',event=>{
-    if(event.target.id==='commit-filter')filterCommitments();
-    if(event.target.matches('[data-action-status]')){const item=state.actions.find(a=>a.id===event.target.dataset.actionStatus);if(item){item.status=event.target.value;save();showPage('commitments');notify('Commitment status updated.');}}
+
+  document.addEventListener('change', event => {
+    if (event.target.matches('[data-action-status]')) {
+      const item = state.actions.find(a => a.id === event.target.dataset.actionStatus);
+
+      if (item) {
+        item.status = event.target.value;
+        save();
+        showPage('commitments');
+        notify('Commitment status updated.');
+      }
+    }
+
+    if (event.target.id === 'commit-filter') refreshCommitments();
   });
-  $('#page-content').addEventListener('input',event=>{
-    if(event.target.id==='meeting-search'){const q=event.target.value.toLowerCase();const rows=$('#meeting-rows');const filtered=state.meetings.filter(m=>(m.title+' '+m.team+' '+m.id).toLowerCase().includes(q));rows.innerHTML=filtered.map(m=>`<tr><td><strong>${esc(m.title)}</strong><div class="muted-cell">${esc(m.id)} · ${esc(m.team)}</div></td><td>${esc(m.date)}</td><td>${m.attendees}</td><td>${tag(m.status)}</td><td><button class="table-action" data-open-meeting="${esc(m.id)}">View notes</button></td></tr>`).join('')||'<tr><td colspan="5"><div class="empty-state">No matching meetings.</div></td></tr>';}
-    if(event.target.id==='commit-search'||event.target.id==='commit-filter'){filterCommitments();}
+
+  document.addEventListener('input', event => {
+    if (event.target.id === 'meeting-search') refreshMeetings(event.target.value);
+    if (event.target.id === 'decision-search') refreshDecisions(event.target.value);
+    if (event.target.id === 'commit-search') refreshCommitments();
   });
-  function filterCommitments(){const q=($('#commit-search')?.value||'').toLowerCase(),status=$('#commit-filter')?.value||'all';const list=state.actions.filter(a=>(a.task+' '+a.owner+' '+a.meeting).toLowerCase().includes(q)&&(status==='all'||a.status===status));const tbody=$('#commitment-rows');if(tbody)tbody.innerHTML=list.map(a=>`<tr><td><strong>${esc(a.task)}</strong><div class="muted-cell">${esc(a.id)} · ${esc(a.meeting)}</div></td><td>${esc(a.owner||'Not assigned')}</td><td>${esc(a.due||'Not set')}${isOverdue(a)?'<div class="muted-cell" style="color:#a54c4c">Overdue</div>':''}</td><td>${tag(a.priority)}</td><td><select class="status-select" data-action-status="${esc(a.id)}"><option ${a.status==='Open'?'selected':''}>Open</option><option ${a.status==='In progress'?'selected':''}>In progress</option><option ${a.status==='Blocked'?'selected':''}>Blocked</option><option ${a.status==='Complete'?'selected':''}>Complete</option></select></td></tr>`).join('')||'<tr><td colspan="5"><div class="empty-state">No matching commitments.</div></td></tr>';}
-  updateNavCounts();showPage('overview');
+
+  updateWorkspaceLabels();
+  updateNavCounts();
+  showPage('overview');
 })();
