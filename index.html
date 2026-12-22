@@ -5,14 +5,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f4f5f7" />
-  <meta name="description" content="MeetBrief helps teams manage written meeting records, decisions, commitments and dependencies." />
+  <meta name="description" content="MeetBrief helps teams manage meeting records, decisions, commitments and dependencies." />
   <meta name="referrer" content="no-referrer" />
   <title>MeetBrief AI — Decision & Execution Workspace</title>
   <link rel="stylesheet" href="styles.css?v=20261222" />
 </head>
 <body>
   <div class="app-shell">
+
+    <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
+
       <a class="brand" href="#overview" aria-label="MeetBrief home">
         <span class="brand-mark">mb</span>
         <span class="brand-copy">
@@ -21,6 +24,7 @@
         </span>
       </a>
 
+      <!-- Workspace menu -->
       <div class="workspace-area">
         <button
           class="workspace-switch"
@@ -33,78 +37,114 @@
           <span class="workspace-avatar">M</span>
           <span class="workspace-switch-copy">
             <strong id="workspace-name">My workspace</strong>
-            <small>Stored in this browser</small>
+            <small>Workspace</small>
           </span>
           <span class="chevron" aria-hidden="true">⌄</span>
         </button>
 
         <div class="workspace-menu" id="workspace-menu" hidden>
-          <button type="button" data-action="rename-workspace">Rename workspace</button>
-          <button type="button" data-action="load-samples">Load sample data</button>
-          <button type="button" data-action="import-legacy">Recover previous browser data</button>
-          <button type="button" data-action="export">Export workspace data</button>
-          <button type="button" data-action="import">Import workspace data</button>
-          <button type="button" data-action="clear-data" class="menu-danger">Clear workspace data</button>
+          <button type="button" data-action="rename-workspace">
+            Rename workspace
+          </button>
+          <button type="button" data-action="load-samples">
+            Load sample data
+          </button>
+          <button type="button" data-action="import-legacy">
+            Recover previous browser data
+          </button>
+          <button type="button" data-action="export">
+            Export workspace data
+          </button>
+          <button type="button" data-action="import">
+            Import workspace data
+          </button>
+          <button type="button" data-action="clear-data" class="menu-danger">
+            Clear workspace data
+          </button>
         </div>
       </div>
 
-      <input id="import-file" type="file" accept="application/json,.json" hidden />
+      <input
+        id="import-file"
+        type="file"
+        accept="application/json,.json"
+        hidden
+      />
 
+      <!-- Navigation -->
       <div class="nav-caption">WORKSPACE</div>
 
       <nav class="nav-list" id="main-nav" aria-label="Main navigation">
+
         <button class="nav-item active" data-page="overview">
-          <span class="nav-symbol">▦</span>Overview
+          <span class="nav-symbol">▦</span>
+          Overview
         </button>
+
         <button class="nav-item" data-page="meetings">
-          <span class="nav-symbol">▤</span>Meetings
+          <span class="nav-symbol">▤</span>
+          Meetings
           <span class="nav-count" id="meeting-nav-count">0</span>
         </button>
+
         <button class="nav-item" data-page="decisions">
-          <span class="nav-symbol">◇</span>Decision ledger
+          <span class="nav-symbol">◇</span>
+          Decision ledger
         </button>
+
         <button class="nav-item" data-page="commitments">
-          <span class="nav-symbol">☷</span>Commitments
+          <span class="nav-symbol">☷</span>
+          Commitments
           <span class="nav-count" id="action-nav-count">0</span>
         </button>
+
         <button class="nav-item" data-page="risks">
-          <span class="nav-symbol">△</span>Risk radar
+          <span class="nav-symbol">△</span>
+          Risk radar
         </button>
+
         <button class="nav-item" data-page="dependencies">
-          <span class="nav-symbol">⇢</span>Dependencies
+          <span class="nav-symbol">⇢</span>
+          Dependencies
         </button>
+
         <button class="nav-item" data-page="effectiveness">
-          <span class="nav-symbol">◷</span>Effectiveness
+          <span class="nav-symbol">◷</span>
+          Effectiveness
         </button>
+
       </nav>
 
+      <!-- Workspace information -->
       <div class="sidebar-bottom">
         <div class="sidebar-note">
           <span class="note-icon">i</span>
           <div>
-            <strong>Browser-only workspace</strong>
-            <p>Your records stay in this browser. Export backups regularly. Do not enter sensitive data.</p>
+            <strong>Workspace information</strong>
+            <p>
+              Manage meeting records, decisions and commitments
+              from one workspace.
+            </p>
           </div>
         </div>
-        <div class="user-row">
-          <span class="user-avatar">MB</span>
-          <span>
-            <strong>Local workspace</strong>
-            <small>No account connected</small>
-          </span>
-        </div>
       </div>
+
     </aside>
 
+    <!-- Main content -->
     <main class="main-area">
+
       <header class="topbar">
+
         <button
           class="mobile-menu"
           id="mobile-menu"
           type="button"
           aria-label="Open navigation"
           aria-expanded="false"
-        >☰</button>
+        >
+          ☰
+        </button>
 
         <div class="crumb">
           <span id="breadcrumb-workspace">My workspace</span>
@@ -113,25 +153,42 @@
         </div>
 
         <div class="topbar-right">
+
           <span class="save-indicator">
-            <i></i> Saved in this browser
+            <i></i>
+            Saved in this browser
           </span>
-          <button class="topbar-help" id="help-button" type="button">Help</button>
+
+          <button class="topbar-help" id="help-button" type="button">
+            Help
+          </button>
+
         </div>
       </header>
 
+      <!-- Application views are rendered here -->
       <div class="content-wrap" id="page-content" tabindex="-1"></div>
 
       <footer class="app-footer">
         <span>MEETBRIEF AI</span>
-        <span>LOCAL WORKSPACE · NO CLOUD SYNC</span>
+        <span>DECISION & EXECUTION WORKSPACE</span>
       </footer>
+
     </main>
   </div>
 
+  <!-- Modal and notification containers -->
   <div id="modal-root"></div>
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <div
+    id="toast"
+    class="toast"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <!-- Application scripts -->
   <script src="app.js?v=20261222" defer></script>
+
 </body>
 </html>
