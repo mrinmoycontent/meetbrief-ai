@@ -10,6 +10,16 @@
   "ai": {
     "binding": "AI"
   },
+  "ratelimits": [
+    {
+      "name": "BRIEF_RATE_LIMITER",
+      "namespace_id": "2026122301",
+      "simple": {
+        "limit": 3,
+        "period": 60
+      }
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
