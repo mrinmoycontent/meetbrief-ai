@@ -1,4 +1,3 @@
-
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "meetbrief-ai-demo",
@@ -7,6 +6,9 @@
   "assets": {
     "directory": ".",
     "run_worker_first": ["/api/*"]
+  },
+  "ai": {
+    "binding": "AI"
   },
   "d1_databases": [
     {
