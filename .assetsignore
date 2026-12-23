@@ -6,8 +6,14 @@ node_modules
 node_modules/**
 .env
 .env.*
+.dev.vars*
 *.zip
+*.map
+*.cjs
 worker.js
+auth.js
+package.json
+package-lock.json
 wrangler.jsonc
 .assetsignore
 README.md
