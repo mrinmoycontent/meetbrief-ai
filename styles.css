@@ -1,7 +1,6 @@
 /*
   MEETBRIEF — EDITORIAL OPERATIONS DESIGN
-  Distinct from the eSIM product system: warm paper, ink, plum and persimmon.
-  No external fonts, trackers, scripts or design dependencies.
+  Responsive project demonstration.
 */
 
 :root {
@@ -40,11 +39,14 @@
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 html {
   min-width: 320px;
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -59,7 +61,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button, input, textarea, select {
+button,
+input,
+textarea,
+select {
   font: inherit;
 }
 
@@ -72,7 +77,10 @@ button:disabled {
   opacity: .55;
 }
 
-button, input, textarea, select {
+button,
+input,
+textarea,
+select {
   outline-offset: 3px;
 }
 
@@ -93,7 +101,23 @@ a {
   display: none !important;
 }
 
-/* Shell and navigation: dark plum rail, intentionally unlike a standard green dashboard. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 300;
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: var(--plum-dark);
+  color: #fff;
+  transform: translateY(-160%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+/* Application shell and sidebar */
 
 .app-shell {
   display: grid;
@@ -111,6 +135,7 @@ a {
   min-height: 620px;
   padding: 26px 17px 18px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--plum-dark);
   color: #f5f0e8;
   border-right: 1px solid #393344;
@@ -245,6 +270,7 @@ a {
 .workspace-menu button {
   display: block;
   width: 100%;
+  min-height: 40px;
   padding: 10px 11px;
   border: 0;
   border-radius: 6px;
@@ -385,7 +411,7 @@ a {
   line-height: 1.6;
 }
 
-/* Main canvas and typography */
+/* Main canvas and top navigation */
 
 .main-area {
   display: flex;
@@ -412,6 +438,7 @@ a {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   color: var(--muted);
   font-size: 10px;
 }
@@ -448,7 +475,16 @@ a {
   background: var(--success);
 }
 
+.save-indicator.save-error {
+  color: var(--danger);
+}
+
+.save-indicator.save-error i {
+  background: var(--danger);
+}
+
 .topbar-help {
+  min-height: 36px;
   padding: 7px 13px;
   border: 1px solid var(--line-dark);
   border-radius: 7px;
@@ -480,6 +516,7 @@ a {
 .app-footer {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 15px;
   padding: 16px 40px;
   border-top: 1px solid var(--line);
@@ -489,6 +526,88 @@ a {
   font-weight: 650;
   letter-spacing: 1px;
 }
+
+.footer-help {
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--plum);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.footer-help:hover {
+  text-decoration: underline;
+}
+
+/* Demonstration notice */
+
+.prototype-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 40px 0;
+  padding: 13px 16px;
+  border: 1px solid #e5d4c5;
+  border-radius: 10px;
+  background: #fbf3e8;
+  color: #655344;
+}
+
+.prototype-banner-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 34px;
+  flex: 0 0 44px;
+  border-radius: 7px;
+  background: #ead8c4;
+  color: #775837;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .7px;
+}
+
+.prototype-banner-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.prototype-banner-content strong {
+  display: block;
+  color: #594632;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.prototype-banner-content p {
+  margin: 3px 0 0;
+  color: #796956;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.prototype-banner-link {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid #dbc6b0;
+  border-radius: 7px;
+  background: rgba(255,255,255,.45);
+  color: #735737;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.prototype-banner-link:hover {
+  border-color: #a88b6c;
+  background: #fffaf4;
+}
+
+/* Page typography and headers */
 
 .page-head {
   position: relative;
@@ -518,6 +637,7 @@ a {
   font-weight: 500;
   letter-spacing: -1.3px;
   line-height: 1.12;
+  overflow-wrap: anywhere;
 }
 
 .page-desc {
@@ -536,13 +656,13 @@ a {
   gap: 8px;
 }
 
-/* Controls */
+/* Buttons and controls */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  min-height: 40px;
   padding: 9px 15px;
   border: 1px solid var(--line-dark);
   border-radius: 7px;
@@ -591,7 +711,8 @@ a {
 }
 
 .table-action {
-  padding: 5px 7px;
+  min-height: 32px;
+  padding: 5px 8px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -612,7 +733,7 @@ a {
   background: var(--danger-soft);
 }
 
-/* Cards and overview: four metric tiles intentionally use four different accents. */
+/* Cards and overview */
 
 .grid {
   display: grid;
@@ -706,6 +827,7 @@ a {
 }
 
 .panel {
+  min-width: 0;
   padding: 20px;
 }
 
@@ -746,18 +868,20 @@ a {
   gap: 16px;
 }
 
-/* Meeting activity: timeline feel instead of a repeated card grid. */
+/* Meeting and commitment activity */
 
 .meeting-list,
 .commit-list {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .meeting-line {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 13px 1px;
   border-bottom: 1px solid #eee8df;
 }
@@ -818,6 +942,7 @@ a {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  min-width: 0;
   padding: 12px 1px;
   border-bottom: 1px solid #eee8df;
 }
@@ -846,6 +971,7 @@ a {
   color: var(--ink);
   font-size: 10px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .commit-main small {
@@ -855,7 +981,7 @@ a {
   font-size: 8px;
 }
 
-/* Status vocabulary */
+/* Status labels */
 
 .status {
   display: inline-flex;
@@ -896,7 +1022,27 @@ a {
   color: #8b692c;
 }
 
-/* Follow-through and progress */
+.demo-record-label {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 3px 6px;
+  border: 1px solid #e5d4c5;
+  border-radius: 20px;
+  background: #fbf3e8;
+  color: #805f3e;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+
+.demo-record-label-text {
+  color: #805f3e;
+}
+
+/* Progress and follow-through */
 
 .mini-stat {
   display: flex;
@@ -935,13 +1081,14 @@ a {
 .progress-meta {
   display: flex;
   justify-content: space-between;
+  gap: 10px;
   margin-top: 8px;
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8px;
 }
 
-/* Risk radar uses warmer alert tones and a more diagnostic visual language. */
+/* Risk radar */
 
 .risk-box {
   margin-bottom: 8px;
@@ -1011,6 +1158,7 @@ a {
   color: var(--ink);
   font-size: 10px;
   font-weight: 750;
+  overflow-wrap: anywhere;
 }
 
 .risk-item p {
@@ -1024,7 +1172,7 @@ a {
   color: var(--danger);
 }
 
-/* Lists, tables and filters */
+/* Tables and filters */
 
 .toolbar {
   display: flex;
@@ -1044,7 +1192,10 @@ a {
 
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .data-table {
@@ -1055,7 +1206,7 @@ a {
 }
 
 .data-table th {
-  padding: 12px 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--line-dark);
   background: #f6f1e9;
   color: #807783;
@@ -1118,7 +1269,7 @@ a {
   font-size: 9px;
 }
 
-/* Meeting editor is deliberately a focused writing surface. */
+/* Meeting editor */
 
 .form-layout {
   display: grid;
@@ -1128,6 +1279,7 @@ a {
 }
 
 .form-card {
+  min-width: 0;
   padding: 25px;
 }
 
@@ -1164,6 +1316,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  min-width: 0;
   margin-bottom: 17px;
 }
 
@@ -1199,12 +1352,12 @@ select {
 
 input,
 select {
-  min-height: 40px;
+  min-height: 42px;
   padding: 9px 11px;
 }
 
 textarea {
-  min-height: 88px;
+  min-height: 100px;
   padding: 11px;
   resize: vertical;
   line-height: 1.7;
@@ -1237,7 +1390,7 @@ select:focus {
   margin-top: 20px;
 }
 
-/* Decision ledger: paper-like entries with a violet index rail. */
+/* Decision ledger */
 
 #decision-list {
   padding: 0 20px 16px;
@@ -1245,6 +1398,7 @@ select:focus {
 
 .decision-card {
   position: relative;
+  min-width: 0;
   margin: 0 0 11px;
   padding: 17px 18px 16px 20px;
   border: 1px solid #e8e1ec;
@@ -1263,6 +1417,7 @@ select:focus {
   font-size: 17px;
   font-weight: 600;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .decision-meta {
@@ -1270,6 +1425,7 @@ select:focus {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8px;
+  overflow-wrap: anywhere;
 }
 
 .decision-foot {
@@ -1294,12 +1450,13 @@ select:focus {
   margin-top: 10px;
 }
 
-/* Dependencies: paired nodes and a connector are treated as a flow map. */
+/* Dependencies */
 
 .dependency-flow {
   display: flex;
   align-items: center;
   gap: 13px;
+  min-width: 0;
   padding: 16px 1px;
   border-bottom: 1px solid var(--line);
 }
@@ -1334,6 +1491,7 @@ select:focus {
   font-size: 7px;
   font-weight: 750;
   letter-spacing: .75px;
+  overflow-wrap: anywhere;
 }
 
 .dependency-node strong {
@@ -1354,7 +1512,7 @@ select:focus {
   letter-spacing: 0 !important;
 }
 
-/* Effectiveness: an analytical report, not another dashboard card grid. */
+/* Effectiveness */
 
 .score-layout {
   display: grid;
@@ -1430,7 +1588,7 @@ select:focus {
   color: var(--muted);
 }
 
-/* Notices, empty states, modal and help */
+/* Notices and empty states */
 
 .notice {
   margin-top: 16px;
@@ -1465,6 +1623,8 @@ select:focus {
   font-size: 9px;
 }
 
+/* Modals and help */
+
 #modal-root {
   position: relative;
   z-index: 100;
@@ -1477,6 +1637,7 @@ select:focus {
   place-items: center;
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(29, 25, 37, .57);
   backdrop-filter: blur(4px);
 }
@@ -1484,7 +1645,9 @@ select:focus {
 .modal {
   width: min(100%, 620px);
   max-height: min(90vh, 800px);
+  max-height: min(90dvh, 800px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 25px;
   border: 1px solid var(--line);
   border-radius: 15px;
@@ -1512,8 +1675,9 @@ select:focus {
 .modal-close {
   display: grid;
   place-items: center;
-  width: 33px;
-  height: 33px;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
@@ -1543,6 +1707,7 @@ select:focus {
   color: var(--ink-soft);
   font-size: 10px;
   line-height: 1.8;
+  overflow-wrap: anywhere;
 }
 
 .help-content p {
@@ -1585,7 +1750,7 @@ select:focus {
   transform: translateY(0);
 }
 
-/* Page-specific layouts: each work area has a different visual rhythm. */
+/* Page-specific visual treatments */
 
 #page-content:has(.kpi-grid) .page-head {
   border-bottom: 0;
@@ -1658,7 +1823,7 @@ select:focus {
   border-top: 4px solid var(--accent);
 }
 
-/* Responsive layouts */
+/* Tablet and compact laptop layouts */
 
 @media (max-width: 1100px) {
   :root {
@@ -1675,6 +1840,11 @@ select:focus {
     padding-left: 26px;
   }
 
+  .prototype-banner {
+    margin-right: 26px;
+    margin-left: 26px;
+  }
+
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1686,7 +1856,13 @@ select:focus {
   .form-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .split-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
+
+/* Tablet portrait and mobile navigation */
 
 @media (max-width: 760px) {
   .app-shell {
@@ -1698,9 +1874,12 @@ select:focus {
     top: 0;
     left: 0;
     bottom: 0;
-    width: min(294px, 86vw);
+    width: min(310px, 86vw);
+    height: 100vh;
     height: 100dvh;
     min-height: 0;
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
     box-shadow: 12px 0 34px rgba(21, 17, 28, .24);
     transform: translateX(-105%);
     transition: transform .22s ease;
@@ -1722,14 +1901,15 @@ select:focus {
   .mobile-menu {
     display: inline-grid;
     place-items: center;
-    width: 35px;
-    height: 35px;
-    margin-right: 11px;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    margin-right: 10px;
     border: 1px solid var(--line-dark);
     border-radius: 8px;
     background: var(--surface);
     color: var(--ink);
-    font-size: 17px;
+    font-size: 19px;
   }
 
   .crumb {
@@ -1750,8 +1930,40 @@ select:focus {
     gap: 8px;
   }
 
+  .topbar-help {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 9px;
+  }
+
   .save-indicator {
     display: none;
+  }
+
+  .prototype-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 14px 16px 0;
+    padding: 12px;
+  }
+
+  .prototype-banner-mark {
+    width: 40px;
+    height: 31px;
+    flex-basis: 40px;
+  }
+
+  .prototype-banner-content {
+    flex: 1 1 calc(100% - 55px);
+  }
+
+  .prototype-banner-content p {
+    font-size: 9px;
+  }
+
+  .prototype-banner-link {
+    margin-left: 50px;
   }
 
   .content-wrap {
@@ -1761,12 +1973,21 @@ select:focus {
   .page-head {
     align-items: flex-start;
     flex-direction: column;
+    gap: 14px;
     margin-bottom: 20px;
+  }
+
+  .page-title {
+    font-size: clamp(29px, 6vw, 38px);
   }
 
   .head-actions {
     justify-content: flex-start;
     width: 100%;
+  }
+
+  .head-actions .btn {
+    flex: 0 1 auto;
   }
 
   .split-panels,
@@ -1775,18 +1996,96 @@ select:focus {
     grid-template-columns: 1fr;
   }
 
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
   .score-layout {
     gap: 14px;
   }
 
+  .score-circle {
+    width: 158px;
+    height: 158px;
+  }
+
+  .form-card {
+    padding: 20px;
+  }
+
   .app-footer {
+    flex-wrap: wrap;
     padding: 14px 16px;
     font-size: 7px;
   }
+
+  .footer-help {
+    min-height: 34px;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal {
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
 }
 
+/* Phone layouts */
+
 @media (max-width: 520px) {
+  .topbar {
+    min-height: 56px;
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .mobile-menu {
+    width: 39px;
+    height: 39px;
+    flex-basis: 39px;
+    margin-right: 7px;
+  }
+
+  .crumb {
+    gap: 5px;
+    font-size: 8px;
+  }
+
+  .topbar-help {
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 8px;
+  }
+
+  .prototype-banner {
+    margin: 10px 10px 0;
+    padding: 11px;
+  }
+
+  .prototype-banner-content strong {
+    font-size: 10px;
+  }
+
+  .prototype-banner-content p {
+    font-size: 8px;
+    line-height: 1.55;
+  }
+
+  .prototype-banner-link {
+    min-height: 35px;
+    margin-left: 0;
+    font-size: 8px;
+  }
+
+  .content-wrap {
+    padding: 23px 12px 30px;
+  }
+
   .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
   }
 
@@ -1795,20 +2094,42 @@ select:focus {
     padding: 13px;
   }
 
+  .kpi-top {
+    font-size: 8px;
+  }
+
+  .kpi-icon {
+    width: 25px;
+    height: 25px;
+  }
+
   .kpi-value {
     font-size: 28px;
   }
 
+  .kpi-note {
+    font-size: 7px;
+  }
+
   .page-title {
-    font-size: 31px;
+    font-size: 30px;
+  }
+
+  .page-desc {
+    font-size: 10px;
   }
 
   .panel {
-    padding: 14px;
+    padding: 13px;
+  }
+
+  .panel-heading h3,
+  .panel h3 {
+    font-size: 16px;
   }
 
   .form-card {
-    padding: 17px;
+    padding: 16px;
   }
 
   .form-row {
@@ -1816,16 +2137,66 @@ select:focus {
     gap: 0;
   }
 
+  .field {
+    margin-bottom: 14px;
+  }
+
+  input,
+  select {
+    min-height: 44px;
+    font-size: 12px;
+  }
+
+  textarea {
+    min-height: 110px;
+    font-size: 12px;
+  }
+
+  .btn {
+    min-height: 42px;
+    padding: 9px 12px;
+    font-size: 9px;
+  }
+
   .meeting-line {
     flex-wrap: wrap;
+    gap: 9px;
+  }
+
+  .meeting-line-main {
+    flex-basis: calc(100% - 55px);
   }
 
   .meeting-line .status {
-    margin-left: 49px;
+    margin-left: 48px;
   }
 
   .meeting-line .table-action {
     margin-left: auto;
+  }
+
+  .commit-row {
+    flex-wrap: wrap;
+  }
+
+  .commit-main {
+    flex-basis: calc(100% - 30px);
+  }
+
+  .commit-row .status {
+    margin-left: 25px;
+  }
+
+  .decision-card {
+    padding: 14px;
+  }
+
+  .decision-title {
+    font-size: 16px;
+  }
+
+  .decision-foot {
+    gap: 8px;
   }
 
   .dependency-flow {
@@ -1859,27 +2230,106 @@ select:focus {
     margin-left: 0;
   }
 
+  .table-wrap {
+    margin-right: -2px;
+  }
+
   .data-table {
     min-width: 680px;
   }
 
+  .data-table th,
+  .data-table td {
+    padding: 11px 9px;
+  }
+
   .modal-backdrop {
-    align-items: end;
+    align-items: flex-end;
     padding: 0;
   }
 
   .modal {
     width: 100%;
+    max-height: 92vh;
     max-height: 92dvh;
-    padding: 19px;
+    padding: 17px;
     border-radius: 15px 15px 0 0;
+  }
+
+  .modal-head {
+    margin-bottom: 16px;
+  }
+
+  .modal-head h3 {
+    font-size: 20px;
+  }
+
+  .toast {
+    right: 10px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 10px;
+    max-width: none;
+    font-size: 9px;
   }
 
   .app-footer {
     flex-direction: column;
-    gap: 4px;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 13px 12px;
   }
 }
+
+/* Very narrow phones */
+
+@media (max-width: 360px) {
+  .topbar-help {
+    max-width: 83px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .crumb {
+    font-size: 7px;
+  }
+
+  .content-wrap {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .kpi-card {
+    padding: 10px;
+  }
+
+  .kpi-value {
+    font-size: 25px;
+  }
+
+  .prototype-banner {
+    margin-right: 8px;
+    margin-left: 8px;
+  }
+
+  .form-card {
+    padding: 13px;
+  }
+}
+
+/* Landscape phones and smaller tablet widths */
+
+@media (max-width: 900px) and (orientation: landscape) {
+  .sidebar {
+    overflow-y: auto;
+  }
+
+  .modal {
+    max-height: 88vh;
+  }
+}
+
+/* Reduced motion accessibility */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1892,6 +2342,8 @@ select:focus {
   }
 }
 
+/* Print */
+
 @media print {
   body {
     background: #fff;
@@ -1903,6 +2355,7 @@ select:focus {
   .topbar,
   .head-actions,
   .app-footer,
+  .prototype-banner,
   .btn,
   .text-link,
   .table-action,
