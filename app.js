@@ -5,10 +5,16 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'meetbrief-ai-workspace-v3';
-  const LEGACY_KEY = 'meetbrief-ai-workspace-v2';
-  const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+  // Personal workspace: preserve all existing records.
+const STORAGE_KEY = 'meetbrief-ai-workspace-v3';
 
+// Demo workspace: separate fictional records.
+const DEMO_STORAGE_KEY = 'meetbrief-ai-demo-workspace-v1';
+
+// Legacy recovery.
+const LEGACY_KEY = 'meetbrief-ai-workspace-v2';
+
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   const emptyState = () => ({
     schemaVersion: 3,
     workspaceName: 'My workspace',
