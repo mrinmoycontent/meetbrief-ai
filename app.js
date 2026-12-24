@@ -1,4 +1,3 @@
-
 /* MeetBrief — local-first meeting decision and execution workspace.
    Privacy: meeting data stays in this browser. This file makes no network calls.
    AI generation is intentionally not connected in this release. */
@@ -6,15 +5,14 @@
   'use strict';
 
   // Personal workspace: preserve all existing records.
-const STORAGE_KEY = 'meetbrief-ai-workspace-v3';
+  const STORAGE_KEY = 'meetbrief-ai-workspace-v3';
 
-// Demo workspace: separate fictional records.
-const DEMO_STORAGE_KEY = 'meetbrief-ai-demo-workspace-v1';
+  // Demo workspace: separate fictional records.
+  const DEMO_STORAGE_KEY = 'meetbrief-ai-demo-workspace-v1';
 
-// Legacy recovery.
-const LEGACY_KEY = 'meetbrief-ai-workspace-v2';
-
-const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+  // Legacy recovery.
+  const LEGACY_KEY = 'meetbrief-ai-workspace-v2';
+  const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   const emptyState = () => ({
     schemaVersion: 3,
     workspaceName: 'My workspace',
@@ -25,6 +23,8 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
     activity: []
   });
 
+  let workspaceMode = 'demo';
+  let initialDemoStorageWrite = false;
   let storageUnavailable = false;
   let storageError = false;
   let state = emptyState();
@@ -188,29 +188,156 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
     return clean;
   }
 
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+  function offsetDateISO(offsetDays) {
+    const date = new Date();
+    date.setDate(date.getDate() + offsetDays);
 
-      if (!raw) {
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0')
+    ].join('-');
+  }
+
+  function createDemoState() {
+    const demo = emptyState();
+
+    demo.workspaceName = 'Demo workspace';
+    demo.meetings = [
+      {
+        id: 'DEMO-MEETING-001',
+        title: 'Weekly Operations Review',
+        date: offsetDateISO(-1),
+        team: 'Customer Operations',
+        attendees: 'Aarav Mehta, Priya Sen, Neel Shah',
+        notes: 'Example only: Review weekly performance, open handovers and recurring support themes.',
+        status: 'Recorded'
+      },
+      {
+        id: 'DEMO-MEETING-002',
+        title: 'Service Quality Review',
+        date: offsetDateISO(-4),
+        team: 'Service Delivery',
+        attendees: 'Kavya Rao, Aarav Mehta',
+        notes: 'Example only: Review coaching coverage and weekly service exceptions.',
+        status: 'Recorded'
+      }
+    ];
+
+    demo.decisions = [
+      {
+        id: 'DEMO-DECISION-001',
+        title: 'Introduce a standard shift handover checklist',
+        meetingId: 'DEMO-MEETING-001',
+        meeting: 'Weekly Operations Review',
+        owner: 'Priya Sen',
+        review: offsetDateISO(7),
+        status: 'Approved',
+        rationale: 'Illustrative decision for testing: improve handover consistency.'
+      }
+    ];
+
+    demo.actions = [
+      {
+        id: 'DEMO-ACTION-001',
+        task: 'Prepare the handover checklist',
+        owner: 'Operations lead',
+        due: offsetDateISO(2),
+        priority: 'High',
+        status: 'In progress',
+        meetingId: 'DEMO-MEETING-001',
+        meeting: 'Weekly Operations Review',
+        depends: ''
+      },
+      {
+        id: 'DEMO-ACTION-002',
+        task: 'Review the weekly SLA exception report',
+        owner: 'Aarav Mehta',
+        due: offsetDateISO(-1),
+        priority: 'Medium',
+        status: 'Open',
+        meetingId: 'DEMO-MEETING-002',
+        meeting: 'Service Quality Review',
+        depends: 'Latest weekly report'
+      }
+    ];
+
+    demo.deps = [
+      {
+        id: 'DEMO-DEPENDENCY-001',
+        from: 'Publish the handover checklist',
+        to: 'Start the team briefing',
+        owner: 'Operations lead',
+        status: 'Open'
+      }
+    ];
+
+    return demo;
+  }
+
+  function activeStorageKey() {
+    return workspaceMode === 'demo'
+      ? DEMO_STORAGE_KEY
+      : STORAGE_KEY;
+  }
+
+  function loadState() {
+    initialDemoStorageWrite = false;
+
+    try {
+      const raw = localStorage.getItem(activeStorageKey());
+
+      if (raw === null) {
+        if (workspaceMode === 'demo') {
+          initialDemoStorageWrite = true;
+          return createDemoState();
+        }
+
         return emptyState();
       }
 
-      return normalizeState(JSON.parse(raw));
+      const parsed = JSON.parse(raw);
+
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Stored workspace data has an invalid format.');
+      }
+
+      return normalizeState(parsed);
     } catch (error) {
       storageUnavailable = true;
       storageError = true;
 
       console.error(
-        'MeetBrief could not read existing browser storage. Existing data was not changed.',
+        'MeetBrief could not read the active workspace. Existing data was not changed.',
         error
       );
 
-      return emptyState();
+      return workspaceMode === 'demo'
+        ? createDemoState()
+        : emptyState();
+    }
+  }
+
+  function persistInitialDemoState() {
+    if (
+      !initialDemoStorageWrite ||
+      storageError ||
+      workspaceMode !== 'demo'
+    ) {
+      return;
+    }
+
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
+      initialDemoStorageWrite = false;
+    } catch (error) {
+      storageUnavailable = true;
+      console.error('MeetBrief could not initialise Demo workspace storage.', error);
     }
   }
 
   state = loadState();
+  persistInitialDemoState();
 
   function updateNavCounts() {
     const meetingCount = $('#meeting-nav-count');
@@ -224,8 +351,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
       actionCount.textContent = countOpen();
     }
   }
-
-  function updateWorkspaceLabels() {
+     function updateWorkspaceLabels() {
     const name = $('#workspace-name');
     const crumb = $('#breadcrumb-workspace');
     const avatar = $('.workspace-avatar');
@@ -236,6 +362,23 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
     if (avatar) {
       avatar.textContent =
         (state.workspaceName.trim()[0] || 'M').toUpperCase();
+    }
+
+    const modeLabel = $('#workspace-mode-label');
+    if (modeLabel) {
+      modeLabel.textContent = workspaceMode === 'demo'
+        ? 'PROJECT DEMONSTRATION'
+        : 'PERSONAL BROWSER DATA';
+    }
+
+    const resetDemoButton = $('[data-action="reset-demo"]');
+    if (resetDemoButton) {
+      resetDemoButton.disabled = workspaceMode !== 'demo';
+    }
+
+    const recoverLegacyButton = $('[data-action="import-legacy"]');
+    if (recoverLegacyButton) {
+      recoverLegacyButton.disabled = workspaceMode !== 'personal';
     }
   }
 
@@ -284,7 +427,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
     }
 
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(activeStorageKey(), JSON.stringify(state));
 
       storageUnavailable = false;
 
@@ -356,7 +499,9 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   }
 
   function recordTag(status, isExample) {
-    return isExample ? tag('Example data') : tag(status);
+    return workspaceMode === 'demo' || isExample
+      ? tag('Example data')
+      : tag(status);
   }
 
   function linkedMeetingTitle(record) {
@@ -551,7 +696,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
           </div>
           <div class="kpi-value">${countOverdue()}</div>
           <div class="kpi-note">Requires follow-up</div>
-        </section>
+                  </section>
 
         <section class="card kpi-card">
           <div class="kpi-top">
@@ -901,7 +1046,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
           <button
             class="table-action danger-link"
             type="button"
-            data-delete-kind="decision"
+                        data-delete-kind="decision"
             data-delete-id="${esc(decision.id)}"
           >Delete</button>
         </div>
@@ -1251,7 +1396,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   }
 
   function effectiveness() {
-    const decisionCount = state.decisions.length;
+         const decisionCount = state.decisions.length;
 
     const ownedDecisions = state.decisions.filter(
       item => item.owner
@@ -1416,7 +1561,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
     $('#page-content').innerHTML = views[currentPage]();
 
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    $('#page-content')?.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   function openModal(title, body) {
@@ -1601,7 +1746,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
                 <option ${item?.priority === 'Low' ? 'selected' : ''}>Low</option>
                 <option ${item?.priority === 'Medium' || !item ? 'selected' : ''}>Medium</option>
                 <option ${item?.priority === 'High' ? 'selected' : ''}>High</option>
-              </select>
+                              </select>
             </div>
 
             <div class="field">
@@ -1848,16 +1993,18 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
       const report = {
         format: 'meetbrief-workspace',
         schemaVersion: 3,
+        workspaceMode,
         exportedAt: new Date().toISOString(),
         ...clone(state)
       };
 
+      const suffix = workspaceMode === 'demo' ? 'Demo' : 'MyWorkspace';
       download(
-        'MeetBrief_Workspace_Backup.json',
+        'MeetBrief_' + suffix + '_Backup.json',
         JSON.stringify(report, null, 2)
       );
 
-      notify('Workspace backup exported. Keep the file somewhere secure.');
+      notify('Current workspace backup exported. Keep the file somewhere secure.');
     } catch (error) {
       notify('The workspace could not be exported.');
       console.error('MeetBrief export failed.', error);
@@ -1893,14 +2040,20 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
           );
         }
 
+        const activeWorkspaceName = workspaceMode === 'demo'
+          ? 'Demo workspace'
+          : 'My workspace';
+
         if (!window.confirm(
-          'Replace the current workspace with this imported backup? Export your current workspace first if you may need it.'
+          'Replace records in ' + activeWorkspaceName +
+          ' only? The other workspace will not be changed. Export a backup first if you may need the current records.'
         )) {
           return;
         }
 
         const next = normalizeState({
           ...candidate,
+          workspaceName: activeWorkspaceName,
           actions: candidate.actions || candidate.commitments,
           deps: candidate.deps || candidate.dependencies
         });
@@ -1924,6 +2077,11 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   }
 
   function recoverLegacy() {
+    if (workspaceMode !== 'personal') {
+      notify('Switch to My workspace before recovering older browser records.');
+      return;
+    }
+
     let parsed;
 
     try {
@@ -1938,7 +2096,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
       if (!parsed || !Array.isArray(parsed.meetings)) {
         throw new Error('Invalid legacy workspace.');
-      }
+               }
     } catch {
       notify(
         'Previous browser data could not be read. Existing current records were not changed.'
@@ -1988,45 +2146,21 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
   }
 
   function showHelp() {
-    openModal(
-      'MeetBrief privacy and help',
-      `
-        <div class="help-content">
-          <p>
-            <strong>MeetBrief</strong> keeps written meeting records,
-            decisions, commitments and dependencies together.
-          </p>
+    const helpContent = [
+      '<div class="help-content">',
+      '<p><strong>MeetBrief</strong> is a browser-based project demonstration for meeting records, decisions, commitments and dependencies. It is not a production or commercial service.</p>',
+      '<ol>',
+      '<li>Use Demo workspace to explore fictional example records.</li>',
+      '<li>Switch to My workspace to use your separate personal browser workspace.</li>',
+      '<li>Import, export and clear operations apply only to the currently selected workspace.</li>',
+      '</ol>',
+      '<p><strong>Workspace separation:</strong> Demo records use a dedicated browser storage key. My workspace continues to use the original personal browser storage key. Switching workspaces does not move, copy or delete records from the other workspace.</p>',
+      '<p><strong>Privacy:</strong> records are stored in this browser profile. The current frontend does not send meeting notes to a server, AI model, analytics service or external API. Data is not encrypted by this app. Anyone with access to this browser profile may be able to access it. Exported JSON backups are readable files.</p>',
+      '<p><strong>Limitations:</strong> accounts, shared workspaces and AI processing are disabled. Browser storage does not synchronise between devices and is not a server backup. Use fictional information only; do not enter real, sensitive or confidential records.</p>',
+      '</div>'
+    ].join('');
 
-          <ol>
-            <li>Add a meeting and save your written notes.</li>
-            <li>Record decisions and their rationale.</li>
-            <li>Turn agreed work into commitments with an owner and due date.</li>
-            <li>Link dependent tasks and review rule-based flags in Risk radar.</li>
-            <li>Export a JSON backup from the workspace menu.</li>
-          </ol>
-
-          <p>
-            <strong>Privacy:</strong> this frontend stores records in this
-            browser's localStorage. This file does not send meeting notes
-            to any server, AI model, analytics service or external API.
-            Data is not encrypted by this app and anyone with access to
-            this browser profile may be able to access it. Exported
-            backups are readable JSON files.
-          </p>
-
-          <p>
-            <strong>Accounts:</strong> login and shared workspaces are
-            currently disabled. Do not treat this as a private
-            multi-user service.
-          </p>
-
-          <p>
-            <strong>AI:</strong> AI processing is not connected to this
-            interface in the current release.
-          </p>
-        </div>
-      `
-    );
+    openModal('MeetBrief privacy and help', helpContent);
   }
 
   function refreshMeetings(query = '') {
@@ -2097,6 +2231,61 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
     if (menu) menu.hidden = true;
 
     $('#workspace-switch')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function switchWorkspace(nextMode) {
+    if (nextMode !== 'demo' && nextMode !== 'personal') return;
+
+    closeWorkspaceMenu();
+
+    if (nextMode === workspaceMode) {
+      notify(nextMode === 'demo'
+        ? 'Demo workspace is already open.'
+        : 'My workspace is already open.');
+      return;
+    }
+
+    workspaceMode = nextMode;
+    storageUnavailable = false;
+    storageError = false;
+
+    state = loadState();
+    persistInitialDemoState();
+
+    closeModal();
+    updateNavCounts();
+    updateWorkspaceLabels();
+    updateSaveIndicator();
+    showPage('overview');
+
+    if (storageError) {
+      notify('This workspace could not be read safely. Existing data was not changed.');
+    } else if (storageUnavailable) {
+      notify('This workspace could not be saved in this browser.');
+    } else {
+      notify(nextMode === 'demo'
+        ? 'Demo workspace opened. These records are fictional examples.'
+        : 'My workspace opened. Your existing browser records are preserved.');
+    }
+  }
+
+  function resetDemoWorkspace() {
+    if (workspaceMode !== 'demo') {
+      notify('Switch to Demo workspace before restoring example records.');
+      return;
+    }
+
+    if (!window.confirm(
+      'Restore the fictional Demo records? This replaces Demo workspace data only. My workspace will not be changed.'
+    )) {
+      return;
+    }
+
+    if (!replaceState(createDemoState())) return;
+
+    closeModal();
+    showPage('overview');
+    notify('Demo example records restored.');
   }
 
   function handleMeetingSubmit() {
@@ -2256,8 +2445,7 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
   function handleSubmit(event) {
     const form = event.target;
-
-    if (
+         if (
       !form ||
       !form.id ||
       ![
@@ -2391,38 +2579,48 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
     } else if (action === 'rename-workspace') {
       closeWorkspaceMenu();
       renameWorkspace();
+    } else if (action === 'switch-demo') {
+      switchWorkspace('demo');
+    } else if (action === 'switch-personal') {
+      switchWorkspace('personal');
+    } else if (action === 'reset-demo') {
+      closeWorkspaceMenu();
+      resetDemoWorkspace();
     } else if (action === 'import-legacy') {
       closeWorkspaceMenu();
       recoverLegacy();
     } else if (action === 'import') {
       closeWorkspaceMenu();
       $('#import-file')?.click();
-    } else if (action === 'load-samples') {
-      closeWorkspaceMenu();
-      notify(
-        'Sample data is disabled. Only records you enter or import will appear here.'
-      );
     } else if (action === 'clear-data') {
       closeWorkspaceMenu();
 
+      const activeWorkspaceName = workspaceMode === 'demo'
+        ? 'Demo workspace'
+        : 'My workspace';
+
       if (!window.confirm(
-        'Permanently clear every record in this browser workspace? This cannot be undone. Export a backup first.'
+        'Permanently clear records in ' + activeWorkspaceName +
+        ' only? The other workspace will remain unchanged. Export a backup first if needed.'
       )) {
         return;
       }
 
       if (!window.confirm(
-        'Final confirmation: delete all meetings, decisions, commitments and dependencies in this browser?'
+        'Final confirmation: delete all meetings, decisions, commitments and dependencies in ' + activeWorkspaceName + '?'
       )) {
         return;
       }
 
-      if (!replaceState(emptyState())) return;
+      const clearedState = emptyState();
+      clearedState.workspaceName = activeWorkspaceName;
+
+      if (!replaceState(clearedState)) return;
 
       closeModal();
       showPage('overview');
 
-      notify('Workspace data cleared.');
+      notify(activeWorkspaceName + ' data cleared. The other workspace was not changed.');
     } else if (action === 'help') {
       showHelp();
     }
