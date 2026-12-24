@@ -1,21 +1,17 @@
-/* MeetBrief — local-first meeting decision and execution workspace.
-   Privacy: meeting data stays in this browser. This file makes no network calls.
-   AI generation is intentionally not connected in this release. */
+
+/* MeetBrief — session-only meeting decision and execution workspace.
+   Privacy: records exist in memory only while this page remains open.
+   No browser persistence, network calls, or AI generation are used. */
 (() => {
   'use strict';
 
-  // Personal workspace: preserve all existing records.
-  const STORAGE_KEY = 'meetbrief-ai-workspace-v3';
+  let workspaceMode = 'demo';
+  let currentPage = 'overview';
+  let toastTimer = null;
 
-  // Demo workspace: separate fictional records.
-  const DEMO_STORAGE_KEY = 'meetbrief-ai-demo-workspace-v1';
-
-  // Legacy recovery.
-  const LEGACY_KEY = 'meetbrief-ai-workspace-v2';
-  const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
-  const emptyState = () => ({
-    schemaVersion: 3,
-    workspaceName: 'My workspace',
+  const emptyState = workspaceName => ({
+    schemaVersion: 4,
+    workspaceName,
     meetings: [],
     decisions: [],
     actions: [],
@@ -23,13 +19,25 @@
     activity: []
   });
 
-  let workspaceMode = 'demo';
-  let initialDemoStorageWrite = false;
-  let storageUnavailable = false;
-  let storageError = false;
-  let state = emptyState();
-  let currentPage = 'overview';
-  let toastTimer = null;
+  // Both workspaces exist only in page memory. Reloading or closing the page clears them.
+  const sessionWorkspaces = {
+    demo: emptyState('Demo workspace'),
+    personal: emptyState('My workspace')
+  };
+  let state = sessionWorkspaces.demo;
+
+  // Remove records left behind by older releases. This code never reads or writes records.
+  try {
+    [
+      'meetbrief-ai-workspace-v2',
+      'meetbrief-ai-workspace-v3',
+      'meetbrief-ai-demo-workspace-v1',
+      'meetbrief-ai-workspace-clean-v4',
+      'meetbrief-ai-demo-workspace-clean-v2'
+    ].forEach(key => window.localStorage.removeItem(key));
+  } catch (error) {
+    console.warn('Older MeetBrief browser records could not be cleared automatically.', error);
+  }
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -123,221 +131,6 @@
     return item;
   }
 
-  function normalizeState(raw) {
-    const clean = emptyState();
-
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return clean;
-    }
-
-    clean.workspaceName =
-      typeof raw.workspaceName === 'string' && raw.workspaceName.trim()
-        ? raw.workspaceName.trim().slice(0, 60)
-        : clean.workspaceName;
-
-    const collections = [
-      ['meetings', 'MB'],
-      ['decisions', 'D'],
-      ['actions', 'A'],
-      ['deps', 'X'],
-      ['activity', 'LOG']
-    ];
-
-    for (const [key, prefix] of collections) {
-      clean[key] = Array.isArray(raw[key])
-        ? raw[key]
-            .filter(item =>
-              item &&
-              typeof item === 'object' &&
-              !Array.isArray(item)
-            )
-            .map(item => normalizeRecord(item, prefix))
-        : [];
-    }
-
-    // Migrate old title-based links only when the title is unique.
-    // Ambiguous duplicate titles are preserved as historical text.
-    const meetingGroups = new Map();
-
-    clean.meetings.forEach(meeting => {
-      const title = String(meeting.title || '').trim();
-
-      if (!meetingGroups.has(title)) {
-        meetingGroups.set(title, []);
-      }
-
-      meetingGroups.get(title).push(meeting);
-    });
-
-    for (const collection of [clean.decisions, clean.actions]) {
-      collection.forEach(record => {
-        if (typeof record.meetingId === 'string' && record.meetingId) {
-          return;
-        }
-
-        const oldTitle = String(record.meeting || '').trim();
-        const matches = meetingGroups.get(oldTitle) || [];
-
-        if (oldTitle && matches.length === 1) {
-          record.meetingId = matches[0].id;
-        }
-      });
-    }
-
-    clean.schemaVersion = 3;
-    return clean;
-  }
-
-  function offsetDateISO(offsetDays) {
-    const date = new Date();
-    date.setDate(date.getDate() + offsetDays);
-
-    return [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0')
-    ].join('-');
-  }
-
-  function createDemoState() {
-    const demo = emptyState();
-
-    demo.workspaceName = 'Demo workspace';
-    demo.meetings = [
-      {
-        id: 'DEMO-MEETING-001',
-        title: 'Weekly Operations Review',
-        date: offsetDateISO(-1),
-        team: 'Customer Operations',
-        attendees: 'Aarav Mehta, Priya Sen, Neel Shah',
-        notes: 'Example only: Review weekly performance, open handovers and recurring support themes.',
-        status: 'Recorded'
-      },
-      {
-        id: 'DEMO-MEETING-002',
-        title: 'Service Quality Review',
-        date: offsetDateISO(-4),
-        team: 'Service Delivery',
-        attendees: 'Kavya Rao, Aarav Mehta',
-        notes: 'Example only: Review coaching coverage and weekly service exceptions.',
-        status: 'Recorded'
-      }
-    ];
-
-    demo.decisions = [
-      {
-        id: 'DEMO-DECISION-001',
-        title: 'Introduce a standard shift handover checklist',
-        meetingId: 'DEMO-MEETING-001',
-        meeting: 'Weekly Operations Review',
-        owner: 'Priya Sen',
-        review: offsetDateISO(7),
-        status: 'Approved',
-        rationale: 'Illustrative decision for testing: improve handover consistency.'
-      }
-    ];
-
-    demo.actions = [
-      {
-        id: 'DEMO-ACTION-001',
-        task: 'Prepare the handover checklist',
-        owner: 'Operations lead',
-        due: offsetDateISO(2),
-        priority: 'High',
-        status: 'In progress',
-        meetingId: 'DEMO-MEETING-001',
-        meeting: 'Weekly Operations Review',
-        depends: ''
-      },
-      {
-        id: 'DEMO-ACTION-002',
-        task: 'Review the weekly SLA exception report',
-        owner: 'Aarav Mehta',
-        due: offsetDateISO(-1),
-        priority: 'Medium',
-        status: 'Open',
-        meetingId: 'DEMO-MEETING-002',
-        meeting: 'Service Quality Review',
-        depends: 'Latest weekly report'
-      }
-    ];
-
-    demo.deps = [
-      {
-        id: 'DEMO-DEPENDENCY-001',
-        from: 'Publish the handover checklist',
-        to: 'Start the team briefing',
-        owner: 'Operations lead',
-        status: 'Open'
-      }
-    ];
-
-    return demo;
-  }
-
-  function activeStorageKey() {
-    return workspaceMode === 'demo'
-      ? DEMO_STORAGE_KEY
-      : STORAGE_KEY;
-  }
-
-  function loadState() {
-    initialDemoStorageWrite = false;
-
-    try {
-      const raw = localStorage.getItem(activeStorageKey());
-
-      if (raw === null) {
-        if (workspaceMode === 'demo') {
-          initialDemoStorageWrite = true;
-          return createDemoState();
-        }
-
-        return emptyState();
-      }
-
-      const parsed = JSON.parse(raw);
-
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Stored workspace data has an invalid format.');
-      }
-
-      return normalizeState(parsed);
-    } catch (error) {
-      storageUnavailable = true;
-      storageError = true;
-
-      console.error(
-        'MeetBrief could not read the active workspace. Existing data was not changed.',
-        error
-      );
-
-      return workspaceMode === 'demo'
-        ? createDemoState()
-        : emptyState();
-    }
-  }
-
-  function persistInitialDemoState() {
-    if (
-      !initialDemoStorageWrite ||
-      storageError ||
-      workspaceMode !== 'demo'
-    ) {
-      return;
-    }
-
-    try {
-      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
-      initialDemoStorageWrite = false;
-    } catch (error) {
-      storageUnavailable = true;
-      console.error('MeetBrief could not initialise Demo workspace storage.', error);
-    }
-  }
-
-  state = loadState();
-  persistInitialDemoState();
 
   function updateNavCounts() {
     const meetingCount = $('#meeting-nav-count');
@@ -351,7 +144,8 @@
       actionCount.textContent = countOpen();
     }
   }
-     function updateWorkspaceLabels() {
+
+  function updateWorkspaceLabels() {
     const name = $('#workspace-name');
     const crumb = $('#breadcrumb-workspace');
     const avatar = $('.workspace-avatar');
@@ -367,8 +161,8 @@
     const modeLabel = $('#workspace-mode-label');
     if (modeLabel) {
       modeLabel.textContent = workspaceMode === 'demo'
-        ? 'PROJECT DEMONSTRATION'
-        : 'PERSONAL BROWSER DATA';
+        ? 'DEMO · SESSION ONLY'
+        : 'PERSONAL · SESSION ONLY';
     }
 
     const resetDemoButton = $('[data-action="reset-demo"]');
@@ -376,30 +170,13 @@
       resetDemoButton.disabled = workspaceMode !== 'demo';
     }
 
-    const recoverLegacyButton = $('[data-action="import-legacy"]');
-    if (recoverLegacyButton) {
-      recoverLegacyButton.disabled = workspaceMode !== 'personal';
-    }
   }
 
   function updateSaveIndicator() {
     const indicator = $('.save-indicator');
-
     if (!indicator) return;
-
-    indicator.classList.toggle('save-error', storageUnavailable);
-
-    const text = indicator.lastChild;
-
-    if (text && text.nodeType === Node.TEXT_NODE) {
-      text.textContent = storageUnavailable
-        ? 'Not saved in this browser'
-        : 'Saved in this browser';
-    } else {
-      indicator.textContent = storageUnavailable
-        ? 'Not saved in this browser'
-        : 'Saved in this browser';
-    }
+    indicator.classList.remove('save-error');
+    indicator.textContent = 'Session only · not saved';
   }
 
   function notify(message) {
@@ -418,37 +195,12 @@
   }
 
   function save() {
-    if (storageError) {
-      notify(
-        'Storage could not be read safely. Export or recover your records before making changes.'
-      );
-
-      return false;
-    }
-
-    try {
-      localStorage.setItem(activeStorageKey(), JSON.stringify(state));
-
-      storageUnavailable = false;
-
-      updateNavCounts();
-      updateWorkspaceLabels();
-      updateSaveIndicator();
-
-      return true;
-    } catch (error) {
-      storageUnavailable = true;
-
-      updateSaveIndicator();
-
-      notify(
-        'Save failed. Your change was not confirmed. Browser storage may be full or unavailable.'
-      );
-
-      console.error('MeetBrief save failed.', error);
-
-      return false;
-    }
+    // Intentionally no persistence. Keep the current workspace in RAM only.
+    sessionWorkspaces[workspaceMode] = state;
+    updateNavCounts();
+    updateWorkspaceLabels();
+    updateSaveIndicator();
+    return true;
   }
 
   const pages = {
@@ -479,29 +231,8 @@
     return `<span class="status ${cls}">${esc(value || 'Not set')}</span>`;
   }
 
-  function isKnownExampleMeeting(meeting) {
-    return String(meeting.notes || '')
-      .trim()
-      .startsWith('Example only:');
-  }
-
-  function isKnownExampleDecision(decision) {
-    return String(decision.rationale || '')
-      .toLowerCase()
-      .includes('illustrative decision for testing');
-  }
-
-  function isKnownExampleAction(action) {
-    return (
-      action.task === 'Prepare the handover checklist' &&
-      action.owner === 'Operations lead'
-    );
-  }
-
-  function recordTag(status, isExample) {
-    return workspaceMode === 'demo' || isExample
-      ? tag('Example data')
-      : tag(status);
+  function recordTag(status) {
+    return tag(status || 'Not set');
   }
 
   function linkedMeetingTitle(record) {
@@ -592,10 +323,7 @@
           </small>
         </div>
 
-        ${recordTag(
-          meeting.status || 'Recorded',
-          isKnownExampleMeeting(meeting)
-        )}
+        ${recordTag(meeting.status || 'Recorded')}
 
         <button
           class="table-action"
@@ -620,10 +348,7 @@
             </small>
           </div>
 
-          ${recordTag(
-            isOverdue(item) ? 'Overdue' : item.status,
-            isKnownExampleAction(item)
-          )}
+          ${recordTag(isOverdue(item) ? 'Overdue' : item.status)}
         </div>
       `).join('');
 
@@ -696,7 +421,7 @@
           </div>
           <div class="kpi-value">${countOverdue()}</div>
           <div class="kpi-note">Requires follow-up</div>
-                  </section>
+        </section>
 
         <section class="card kpi-card">
           <div class="kpi-top">
@@ -774,25 +499,13 @@
 
           ${risks.join('') || `
             <div class="empty-state">
-              No current flags. Add records to calculate workspace risks.
+              No current flags. Add records during this session to calculate workspace risks.
             </div>
           `}
         </section>
       </div>
 
-      ${
-        state.meetings.some(isKnownExampleMeeting) ||
-        state.decisions.some(isKnownExampleDecision) ||
-        state.actions.some(isKnownExampleAction)
-          ? `
-            <div class="notice">
-              Some existing records match the application's clearly labelled
-              sample content. They have not been removed or changed. Review
-              them and delete only the records you know are examples.
-            </div>
-          `
-          : ''
-      }
+
     `;
   }
 
@@ -810,10 +523,7 @@
         <td>${esc(meeting.attendees || '—')}</td>
 
         <td>
-          ${recordTag(
-            meeting.status || 'Recorded',
-            isKnownExampleMeeting(meeting)
-          )}
+          ${recordTag(meeting.status || 'Recorded')}
         </td>
 
         <td class="row-actions">
@@ -881,7 +591,7 @@
               ${rows || `
                 <tr>
                   <td colspan="5">
-                    <div class="empty-state">No meetings saved yet.</div>
+                    <div class="empty-state">No meetings in this session yet.</div>
                   </td>
                 </tr>
               `}
@@ -891,9 +601,8 @@
       </section>
 
       <div class="notice">
-        Meeting notes are stored in this browser only. They are not sent to
-        an AI service in this version. Do not enter confidential or sensitive
-        information.
+        Meeting notes stay in page memory only and disappear when this page is
+        reloaded or closed. Do not enter confidential or sensitive information.
       </div>
     `;
   }
@@ -994,7 +703,7 @@
         </section>
 
         <aside class="card side-info">
-          <h3>After you save</h3>
+          <h3>While this page is open</h3>
 
           <p>Use the meeting record to create a decision trail.</p>
 
@@ -1006,8 +715,8 @@
           </ul>
 
           <div class="notice">
-            Your meeting data stays in this browser. AI processing is not
-            connected in this release.
+            Your meeting data stays in temporary page memory only. It disappears
+            when this page is closed or reloaded.
           </div>
         </aside>
       </div>
@@ -1026,7 +735,7 @@
         <div class="decision-foot">
           <span>Owner: <b>${esc(decision.owner || 'Not assigned')}</b></span>
           <span>Review: <b>${esc(formatDate(decision.review))}</b></span>
-          ${recordTag(decision.status, isKnownExampleDecision(decision))}
+          ${recordTag(decision.status)}
         </div>
 
         ${
@@ -1046,7 +755,7 @@
           <button
             class="table-action danger-link"
             type="button"
-                        data-delete-kind="decision"
+            data-delete-kind="decision"
             data-delete-id="${esc(decision.id)}"
           >Delete</button>
         </div>
@@ -1082,14 +791,14 @@
         <div id="decision-list">
           ${
             state.decisions.map(decisionCard).join('') ||
-            '<div class="empty-state">No decisions recorded yet.</div>'
+            '<div class="empty-state">No decisions in this session yet.</div>'
           }
         </div>
       </section>
 
       <div class="notice">
-        Decision records are stored locally in this browser. This version
-        does not provide multi-user approvals.
+        Decision records exist only while this page remains open. This version
+        does not save records or provide multi-user approvals.
       </div>
     `;
   }
@@ -1129,11 +838,6 @@
             <option ${action.status === 'Complete' ? 'selected' : ''}>Complete</option>
           </select>
 
-          ${
-            isKnownExampleAction(action)
-              ? '<div class="muted-cell">Example data</div>'
-              : ''
-          }
         </td>
 
         <td class="row-actions">
@@ -1201,7 +905,7 @@
             <tbody id="commitment-rows">
               ${
                 state.actions.map(commitmentRow).join('') ||
-                '<tr><td colspan="6"><div class="empty-state">No commitments yet.</div></td></tr>'
+                '<tr><td colspan="6"><div class="empty-state">No commitments in this session yet.</div></td></tr>'
               }
             </tbody>
           </table>
@@ -1209,7 +913,7 @@
       </section>
 
       <div class="notice">
-        Status changes are saved locally in this browser. Assignments and
+        Status changes remain in temporary page memory only. Assignments and
         due dates are only what you enter.
       </div>
     `;
@@ -1299,7 +1003,7 @@
         <section class="card kpi-card">
           <div class="kpi-top">Total flags</div>
           <div class="kpi-value">${items.length}</div>
-          <div class="kpi-note">Based on saved records</div>
+          <div class="kpi-note">Based on current-session records</div>
         </section>
       </div>
 
@@ -1318,7 +1022,7 @@
                 ${tag(item.level)}
               </div>
             `).join('') ||
-            '<div class="empty-state">No current flags. Add records to calculate workspace risks.</div>'
+            '<div class="empty-state">No current flags. Add records during this session to calculate workspace risks.</div>'
           }
         </div>
       </section>
@@ -1384,7 +1088,7 @@
 
         ${
           state.deps.map(dependencyCard).join('') ||
-          '<div class="empty-state">No dependencies have been added.</div>'
+          '<div class="empty-state">No dependencies in this session yet.</div>'
         }
       </section>
 
@@ -1396,7 +1100,7 @@
   }
 
   function effectiveness() {
-         const decisionCount = state.decisions.length;
+    const decisionCount = state.decisions.length;
 
     const ownedDecisions = state.decisions.filter(
       item => item.owner
@@ -1437,7 +1141,7 @@
         'MEETING OUTCOMES',
         'Effectiveness',
         'A transparent view of whether discussions are producing owned decisions and completed work.',
-        `${button('Export workspace', 'export')} ${button('Print report', 'print')}`
+        button('Print report', 'print')
       )}
 
       <section class="card panel">
@@ -1455,7 +1159,7 @@
             </div>
 
             <p class="panel-subtitle" style="text-align:center">
-              Illustrative score from current records
+              Calculated from current-session records
             </p>
           </div>
 
@@ -1746,7 +1450,7 @@
                 <option ${item?.priority === 'Low' ? 'selected' : ''}>Low</option>
                 <option ${item?.priority === 'Medium' || !item ? 'selected' : ''}>Medium</option>
                 <option ${item?.priority === 'High' ? 'selected' : ''}>High</option>
-                              </select>
+              </select>
             </div>
 
             <div class="field">
@@ -1889,7 +1593,7 @@
         </div>
 
         <div class="notice">
-          Your notes remain in this browser. No network request or AI
+          Your notes remain in temporary page memory only. No network request or AI
           processing is performed when you view this meeting.
         </div>
 
@@ -1910,15 +1614,9 @@
   }
 
   function replaceState(nextState) {
-    const previous = state;
-
     state = nextState;
-
-    if (!save()) {
-      state = previous;
-      return false;
-    }
-
+    sessionWorkspaces[workspaceMode] = state;
+    save();
     return true;
   }
 
@@ -1942,7 +1640,7 @@
     const name = item.title || item.task || item.from || label;
 
     if (!window.confirm(
-      `Delete this ${label}?\n\n${name}\n\nThis cannot be undone. Export a workspace backup first if you need one.`
+      `Delete this ${label}?\n\n${name}\n\nThis cannot be undone during this session.`
     )) {
       return;
     }
@@ -1973,148 +1671,6 @@
     );
   }
 
-  function download(name, content, type = 'application/json') {
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = name;
-
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  function exportReport() {
-    try {
-      const report = {
-        format: 'meetbrief-workspace',
-        schemaVersion: 3,
-        workspaceMode,
-        exportedAt: new Date().toISOString(),
-        ...clone(state)
-      };
-
-      const suffix = workspaceMode === 'demo' ? 'Demo' : 'MyWorkspace';
-      download(
-        'MeetBrief_' + suffix + '_Backup.json',
-        JSON.stringify(report, null, 2)
-      );
-
-      notify('Current workspace backup exported. Keep the file somewhere secure.');
-    } catch (error) {
-      notify('The workspace could not be exported.');
-      console.error('MeetBrief export failed.', error);
-    }
-  }
-
-  function importData(file) {
-    if (!file) return;
-
-    if (file.size > MAX_IMPORT_BYTES) {
-      notify('This backup is larger than the 5 MB import limit.');
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      try {
-        const raw = JSON.parse(String(reader.result || ''));
-        const candidate =
-          raw?.format === 'meetbrief-workspace' ? raw : raw;
-
-        const hasCollections =
-          candidate &&
-          Array.isArray(candidate.meetings) &&
-          Array.isArray(candidate.decisions) &&
-          Array.isArray(candidate.actions || candidate.commitments) &&
-          Array.isArray(candidate.deps || candidate.dependencies);
-
-        if (!hasCollections) {
-          throw new Error(
-            'This file does not contain a valid MeetBrief backup.'
-          );
-        }
-
-        const activeWorkspaceName = workspaceMode === 'demo'
-          ? 'Demo workspace'
-          : 'My workspace';
-
-        if (!window.confirm(
-          'Replace records in ' + activeWorkspaceName +
-          ' only? The other workspace will not be changed. Export a backup first if you may need the current records.'
-        )) {
-          return;
-        }
-
-        const next = normalizeState({
-          ...candidate,
-          workspaceName: activeWorkspaceName,
-          actions: candidate.actions || candidate.commitments,
-          deps: candidate.deps || candidate.dependencies
-        });
-
-        if (!replaceState(next)) return;
-
-        closeModal();
-        showPage('overview');
-
-        notify('Workspace imported successfully.');
-      } catch (error) {
-        notify(error.message || 'Could not import this file.');
-      }
-    };
-
-    reader.onerror = () => {
-      notify('Could not read the selected backup file.');
-    };
-
-    reader.readAsText(file);
-  }
-
-  function recoverLegacy() {
-    if (workspaceMode !== 'personal') {
-      notify('Switch to My workspace before recovering older browser records.');
-      return;
-    }
-
-    let parsed;
-
-    try {
-      const raw = localStorage.getItem(LEGACY_KEY);
-
-      if (!raw) {
-        notify('No previous MeetBrief browser data was found.');
-        return;
-      }
-
-      parsed = JSON.parse(raw);
-
-      if (!parsed || !Array.isArray(parsed.meetings)) {
-        throw new Error('Invalid legacy workspace.');
-               }
-    } catch {
-      notify(
-        'Previous browser data could not be read. Existing current records were not changed.'
-      );
-      return;
-    }
-
-    if (!window.confirm(
-      'Recover the older browser data into this workspace? Current records will be replaced. Export a backup first if you need one.'
-    )) {
-      return;
-    }
-
-    if (!replaceState(normalizeState(parsed))) return;
-
-    showPage('overview');
-    notify('Previous browser data recovered.');
-  }
 
   function renameWorkspace() {
     openModal(
@@ -2148,15 +1704,15 @@
   function showHelp() {
     const helpContent = [
       '<div class="help-content">',
-      '<p><strong>MeetBrief</strong> is a browser-based project demonstration for meeting records, decisions, commitments and dependencies. It is not a production or commercial service.</p>',
+      '<p><strong>MeetBrief</strong> is an experimental project demonstration for meeting records, decisions, commitments and dependencies. It is not a production or commercial service.</p>',
       '<ol>',
-      '<li>Use Demo workspace to explore fictional example records.</li>',
-      '<li>Switch to My workspace to use your separate personal browser workspace.</li>',
-      '<li>Import, export and clear operations apply only to the currently selected workspace.</li>',
+      '<li>Use Demo workspace to enter temporary demonstration records.</li>',
+      '<li>Each workspace exists only in temporary page memory.</li>',
+      '<li>Records disappear when you close or reload this page. No export or import is available in this session-only version.</li>',
       '</ol>',
-      '<p><strong>Workspace separation:</strong> Demo records use a dedicated browser storage key. My workspace continues to use the original personal browser storage key. Switching workspaces does not move, copy or delete records from the other workspace.</p>',
-      '<p><strong>Privacy:</strong> records are stored in this browser profile. The current frontend does not send meeting notes to a server, AI model, analytics service or external API. Data is not encrypted by this app. Anyone with access to this browser profile may be able to access it. Exported JSON backups are readable files.</p>',
-      '<p><strong>Limitations:</strong> accounts, shared workspaces and AI processing are disabled. Browser storage does not synchronise between devices and is not a server backup. Use fictional information only; do not enter real, sensitive or confidential records.</p>',
+      '<p><strong>Workspace separation:</strong> Demo and My workspace use separate temporary memory while this page is open. Switching workspaces does not combine their records.</p>',
+      '<p><strong>Privacy:</strong> the app does not save meeting records to browser storage or a server. Records exist in memory only while this page is open and are cleared on reload or close. The frontend does not send meeting notes to an AI model, analytics service or external API. The app has no import or export feature.</p>',
+      '<p><strong>Limitations:</strong> accounts, shared workspaces, automatic saving and AI processing are disabled. Closing or reloading the page clears all records. Use fictional information only; do not enter real, sensitive or confidential records.</p>',
       '</div>'
     ].join('');
 
@@ -2235,57 +1791,43 @@
 
   function switchWorkspace(nextMode) {
     if (nextMode !== 'demo' && nextMode !== 'personal') return;
-
     closeWorkspaceMenu();
 
     if (nextMode === workspaceMode) {
-      notify(nextMode === 'demo'
-        ? 'Demo workspace is already open.'
-        : 'My workspace is already open.');
+      notify('This workspace is already open.');
       return;
     }
 
+    sessionWorkspaces[workspaceMode] = state;
     workspaceMode = nextMode;
-    storageUnavailable = false;
-    storageError = false;
-
-    state = loadState();
-    persistInitialDemoState();
+    state = sessionWorkspaces[workspaceMode];
 
     closeModal();
     updateNavCounts();
     updateWorkspaceLabels();
     updateSaveIndicator();
     showPage('overview');
-
-    if (storageError) {
-      notify('This workspace could not be read safely. Existing data was not changed.');
-    } else if (storageUnavailable) {
-      notify('This workspace could not be saved in this browser.');
-    } else {
-      notify(nextMode === 'demo'
-        ? 'Demo workspace opened. These records are fictional examples.'
-        : 'My workspace opened. Your existing browser records are preserved.');
-    }
+    notify(nextMode === 'demo'
+      ? 'Empty Demo workspace opened. Records exist only for this session.'
+      : 'Empty My workspace opened. Records exist only for this session.');
   }
 
   function resetDemoWorkspace() {
     if (workspaceMode !== 'demo') {
-      notify('Switch to Demo workspace before restoring example records.');
+      notify('Switch to Demo workspace before clearing it.');
       return;
     }
 
-    if (!window.confirm(
-      'Restore the fictional Demo records? This replaces Demo workspace data only. My workspace will not be changed.'
-    )) {
+    if (!window.confirm('Clear all Demo workspace records for this session?')) {
       return;
     }
 
-    if (!replaceState(createDemoState())) return;
+    const clean = emptyState('Demo workspace');
+    if (!replaceState(clean)) return;
 
     closeModal();
     showPage('overview');
-    notify('Demo example records restored.');
+    notify('Demo workspace cleared.');
   }
 
   function handleMeetingSubmit() {
@@ -2322,7 +1864,7 @@
     closeModal();
     showPage('meetings');
 
-    notify(existing ? 'Meeting updated.' : 'Meeting saved.');
+    notify(existing ? 'Meeting updated for this session.' : 'Meeting added for this session.');
   }
 
   function handleDecisionSubmit() {
@@ -2363,7 +1905,7 @@
     closeModal();
     showPage('decisions');
 
-    notify(existing ? 'Decision updated.' : 'Decision saved.');
+    notify(existing ? 'Decision updated for this session.' : 'Decision added for this session.');
   }
 
   function handleCommitmentSubmit() {
@@ -2405,7 +1947,7 @@
     closeModal();
     showPage('commitments');
 
-    notify(existing ? 'Commitment updated.' : 'Commitment saved.');
+    notify(existing ? 'Commitment updated for this session.' : 'Commitment added for this session.');
   }
 
   function handleDependencySubmit() {
@@ -2440,12 +1982,13 @@
     closeModal();
     showPage('dependencies');
 
-    notify(existing ? 'Dependency updated.' : 'Dependency saved.');
+    notify(existing ? 'Dependency updated for this session.' : 'Dependency added for this session.');
   }
 
   function handleSubmit(event) {
     const form = event.target;
-         if (
+
+    if (
       !form ||
       !form.id ||
       ![
@@ -2571,9 +2114,6 @@
       closeModal();
     } else if (action === 'go-meetings') {
       showPage('meetings');
-    } else if (action === 'export') {
-      closeWorkspaceMenu();
-      exportReport();
     } else if (action === 'print') {
       window.print();
     } else if (action === 'rename-workspace') {
@@ -2586,12 +2126,6 @@
     } else if (action === 'reset-demo') {
       closeWorkspaceMenu();
       resetDemoWorkspace();
-    } else if (action === 'import-legacy') {
-      closeWorkspaceMenu();
-      recoverLegacy();
-    } else if (action === 'import') {
-      closeWorkspaceMenu();
-      $('#import-file')?.click();
     } else if (action === 'clear-data') {
       closeWorkspaceMenu();
 
@@ -2600,19 +2134,18 @@
         : 'My workspace';
 
       if (!window.confirm(
-        'Permanently clear records in ' + activeWorkspaceName +
-        ' only? The other workspace will remain unchanged. Export a backup first if needed.'
+        'Clear records in ' + activeWorkspaceName + ' for this session? The other workspace will remain unchanged.'
       )) {
         return;
       }
 
       if (!window.confirm(
-        'Final confirmation: delete all meetings, decisions, commitments and dependencies in ' + activeWorkspaceName + '?'
+        'Confirm clearing all current-session records in ' + activeWorkspaceName + '?'
       )) {
         return;
       }
 
-      const clearedState = emptyState();
+      const clearedState = emptyState(activeWorkspaceName);
       clearedState.workspaceName = activeWorkspaceName;
 
       if (!replaceState(clearedState)) return;
@@ -2620,7 +2153,7 @@
       closeModal();
       showPage('overview');
 
-      notify(activeWorkspaceName + ' data cleared. The other workspace was not changed.');
+      notify(activeWorkspaceName + ' cleared for this session.');
     } else if (action === 'help') {
       showHelp();
     }
@@ -2659,10 +2192,6 @@
 
   $('#help-button')?.addEventListener('click', showHelp);
 
-  $('#import-file')?.addEventListener('change', event => {
-    importData(event.target.files?.[0]);
-    event.target.value = '';
-  });
 
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
@@ -2718,16 +2247,6 @@
   updateWorkspaceLabels();
   updateNavCounts();
   updateSaveIndicator();
-
   showPage('overview');
 
-  if (storageError) {
-    notify(
-      'Browser storage could not be read. No data was deleted. Check the browser profile and export or recover a backup before editing.'
-    );
-  } else if (storageUnavailable) {
-    notify(
-      'Browser storage is unavailable. Changes cannot be saved in this browser.'
-    );
-  }
 })();
