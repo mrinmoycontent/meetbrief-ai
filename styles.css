@@ -2551,3 +2551,11 @@ body {
     overflow: visible;
   }
 }
+/* Decision Ledger — add breathing room below the action button */
+#page-content:has(#decision-list) .page-head {
+  padding-bottom: 30px;
+}
+
+#page-content:has(#decision-list) .head-actions {
+  margin-bottom: 4px;
+}
