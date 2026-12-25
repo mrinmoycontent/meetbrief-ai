@@ -1,87 +1,146 @@
 # MeetBrief AI
 
-**A session-only meeting decision and execution workspace — experimental project demonstration.**
+**Session-only meeting decision and execution workspace.**
 
-MeetBrief AI is a browser-based prototype for turning meeting discussions into a structured record of decisions, accountable commitments, risks and dependencies. It is designed to demonstrate an execution workflow, not to operate as a production SaaS product.
+MeetBrief AI is a browser-based experimental prototype designed to organise meeting discussions into decisions, commitments, risks and task dependencies.
 
-> **Experimental-use notice**  
-> MeetBrief is a demonstration project, not a production or commercial service. Use fictional information only. Do not enter customer, employee, personal, confidential, regulated or otherwise sensitive information. Records exist in page memory only and are not saved for later use.
+It demonstrates how a team can move from meeting discussions to structured execution.
+
+> [!IMPORTANT]
+> MeetBrief is an experimental demonstration, not a production or commercial service.
+>
+> Use fictional information only. Do not enter real customer, employee, personal, confidential or sensitive information.
 
 ---
 
-## What the prototype demonstrates
+## 1. What MeetBrief demonstrates
 
-MeetBrief organises meeting follow-through into six connected areas:
-
-| Area | What it demonstrates |
+| Module | Functionality |
 |---|---|
-| **Overview** | A current-session summary of meetings, open commitments, overdue work and decisions needing attention. |
-| **Meetings** | Create, view, edit, search and delete meeting records with a date, team, attendees and written notes. |
-| **Decision ledger** | Record a decision, its rationale, related meeting, owner, status and review date. |
-| **Commitments** | Track action items with an owner, due date, priority, linked meeting and status. |
-| **Risk radar** | Surface rule-based flags such as overdue commitments, missing owners, blocked actions and incomplete decision details. |
-| **Dependencies** | Manually record which piece of work must happen before another can proceed. |
-| **Effectiveness** | Display a transparent, illustrative follow-through index based on completion, owner coverage and decision traceability. |
+| Overview | Summary of meetings, decisions and commitments |
+| Meetings | Meeting details and written notes |
+| Decision Ledger | Decisions, rationale, owners and review dates |
+| Commitments | Actions, owners, priorities, dates and statuses |
+| Risk Radar | Rule-based identification of operational gaps |
+| Dependencies | Relationships between tasks |
+| Effectiveness | Illustrative execution and follow-through index |
 
-The prototype also includes workspace switching, current-session clearing, search and filtering, responsive navigation, privacy/help information and a print view for the effectiveness report.
+The interface also includes workspace switching, search, filtering, forms, responsive navigation and a print view.
 
-## How session-only workspaces behave
+## 2. Workspace behaviour
 
-The application has two separate in-memory workspaces:
+MeetBrief contains two temporary workspaces:
 
-- **Demo workspace** — a blank workspace for temporary demonstration records.
-- **My workspace** — a separate blank workspace for temporary personal testing.
+- Demo workspace
+- My workspace
 
-Both start empty. No sample records are generated. Switching between them keeps their records separate only while the current page remains loaded.
+Both workspaces start empty.
 
-**Records are held in JavaScript memory only.** The application does not write meeting records to `localStorage`, `sessionStorage`, IndexedDB, cookies or a database. It does not provide import, export, automatic saving or cross-device synchronisation.
+Records are held in JavaScript memory only while the page remains open.
 
-A full page reload starts with empty workspaces. Do not expect records to remain available after reloading or closing the page.
+Switching workspaces keeps their temporary records separate within that page session.
 
-At startup, the application attempts to remove known legacy MeetBrief browser-storage keys left by older versions. The current application does not read those keys or restore their records. If browser settings prevent storage cleanup, an old key may remain in browser storage, but this version does not use it for application data.
+Refreshing or closing the page clears both workspaces.
 
-## Privacy and data handling
+### Important: workspace switching is not client security
 
-The session-only design is intended to minimise retention during a demonstration:
+The workspace selector is not an account login or a security boundary.
 
-1. Meeting and workspace records are kept in the active page's JavaScript memory.
-2. The frontend does not send meeting notes or record content to the MeetBrief Worker, an AI model, analytics service or an external API.
-3. The frontend does not implement account registration, login, collaboration, import, export or persistent record storage.
-4. Reloading the page resets the in-memory workspaces to empty.
-5. The startup routine attempts to delete known legacy MeetBrief storage keys from older releases; it does not load their contents.
+Anyone who can interact with the same open browser page can switch between Demo workspace and My workspace and view the temporary records in either workspace.
 
-This is **not** a secure vault or a confidentiality guarantee. Information displayed on a device can still be exposed through device access, screenshots, browser extensions, malicious software, developer tools or the surrounding browser environment. Use fictional demonstration data only.
+These workspaces demonstrate separate working areas. They are not separate client accounts and do not provide tenant-level isolation.
 
-### Backend routes in this demonstration
+Do not use the workspace switcher to separate different customers' confidential information.
 
-The Cloudflare Worker is deliberately limited:
+## 3. Data handling and privacy
 
-- `GET /api/health` performs a basic `SELECT 1` check against the configured D1 binding and returns service status. It does not read or store meeting records.
-- `/api/auth` and its subroutes return `503` because account access is disabled.
-- `/api/brief` returns `503` because AI brief generation is disabled.
-- Other API paths return `404`.
+The current application does not persist meeting records.
 
-The frontend does not call these routes to save or process meeting records. The D1 binding is used by the health check only in the current Worker implementation.
+Meeting records are not written to:
 
-## What is deliberately not included
+- localStorage
+- sessionStorage
+- IndexedDB
+- Cookies
+- A server-side database
 
-This release does not provide:
+There is no automatic saving, import, export, backup or cross-device synchronisation.
 
-- AI meeting summaries, automatic decision extraction or AI risk predictions.
-- Microphone access, audio/video recording, transcription, speaker identification or diarisation.
-- User accounts, authentication, role permissions or organisation/tenant isolation.
-- Persistent storage, database-backed meeting records, backups or data recovery.
-- Multi-user collaboration, sharing, notifications, email delivery or integrations.
-- Import, export or cross-device synchronisation.
-- A validated business-performance or industry benchmark score.
+A page reload starts both workspaces empty.
 
-The Risk Radar is rule-based and uses the records entered during the current page session. The Effectiveness index is an illustrative calculation, not a validated KPI or an assessment of an employee, team or business.
+The application also attempts to remove known legacy MeetBrief browser-storage keys from earlier releases. It does not read or restore their contents.
 
-## Technology and project structure
+### Frontend behaviour
 
-The application uses vanilla JavaScript, HTML and CSS for the browser interface, with a Cloudflare Worker for the limited API routes and static asset delivery.
+The current frontend:
 
-The repository uses a **root-level layout**:
+- Does not send meeting notes to an AI model.
+- Does not send meeting records to an application API.
+- Does not implement user registration or login.
+- Does not provide multi-user collaboration.
+- Does not save records for later use.
+
+Session-only memory is not a secure vault or a guarantee of confidentiality. Information displayed on a device may still be exposed through device access, screenshots, browser extensions, malicious software or developer tools.
+
+Use fictional information only.
+
+## 4. Backend API behaviour
+
+The Cloudflare Worker exposes a limited set of routes.
+
+| Endpoint | Behaviour |
+|---|---|
+| GET /api/health | Checks the configured D1 connection |
+| /api/auth | Returns HTTP 503; account access is disabled |
+| /api/brief | Returns HTTP 503; AI generation is disabled |
+| Other API paths | Return HTTP 404 |
+
+The D1 binding is used for the health check only. Meeting records are not stored in D1.
+
+A successful health check does not mean application records are being saved.
+
+## 5. Features deliberately disabled
+
+This release does not include:
+
+- AI meeting summaries
+- Automatic decision extraction
+- AI risk predictions
+- Audio or video recording
+- Transcription or speaker identification
+- User accounts and authentication
+- Organisation or tenant isolation
+- Persistent meeting storage
+- Database-backed customer records
+- Multi-user collaboration
+- Notifications or email delivery
+- Import and export
+- Cross-device synchronisation
+
+The Risk Radar uses predefined rules. It is not an AI prediction engine.
+
+The Effectiveness index is an illustrative calculation, not a validated industry benchmark or employee-performance assessment.
+
+Although the product name includes AI, AI generation is disabled in this release.
+
+## 6. Technology stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | HTML |
+| Styling | CSS |
+| Application logic | Vanilla JavaScript |
+| Backend | Cloudflare Workers |
+| Static assets | Cloudflare Workers Static Assets |
+| Health check | Cloudflare D1 |
+| Repository | GitHub |
+| Deployment | GitHub Actions and Wrangler |
+
+The frontend does not require a JavaScript framework.
+
+## 7. Repository structure
+
+The project uses a root-level layout.
 
 ```text
 meetbrief-ai/
@@ -96,103 +155,3 @@ meetbrief-ai/
 └── .github/
     └── workflows/
         └── deploy-meetbrief.yml
-```
-
-Do not move the website files into a `public/` directory unless `wrangler.jsonc` is updated to point to that directory. The current Wrangler configuration serves static assets from the repository root.
-
-## Run locally
-
-### Requirements
-
-- Node.js 22 (the GitHub Actions workflow uses Node.js 22).
-- npm.
-- A terminal opened in the repository root.
-
-### Install dependencies
-
-```bash
-npm install
-```
-
-### Run the automated smoke test
-
-```bash
-npm test
-```
-
-The smoke test checks that:
-
-- The application does not read or write meeting records through `localStorage` or `sessionStorage`.
-- IndexedDB and sample-data seeding are not used by the application.
-- Known legacy MeetBrief storage keys are sent for cleanup.
-- Both workspaces start empty and remain separate when switching.
-- The eight main views render: Overview, Meetings, New meeting, Decision ledger, Commitments, Risk radar, Dependencies and Effectiveness.
-
-The smoke test is a lightweight automated check. It is not a substitute for manual browser testing across devices, browsers and screen sizes.
-
-### Start the local Cloudflare Worker
-
-```bash
-npx wrangler dev
-```
-
-Wrangler reads `wrangler.jsonc` in the repository root. The current configuration expects the named Worker and configured D1 binding. The health route can report unavailable if the local D1 binding is not configured or accessible.
-
-## Manual acceptance checklist
-
-Before publishing an update, test the deployed build in a real browser:
-
-- [ ] Open the app and confirm that every workspace is empty.
-- [ ] Add a meeting, view it, edit it, search for it and delete it.
-- [ ] Add a decision and link it to a meeting.
-- [ ] Add a commitment, change its status and test the search and status filter.
-- [ ] Add a dependency, edit it and delete it.
-- [ ] Confirm that the Risk Radar responds to overdue, blocked and unassigned items.
-- [ ] Confirm that the Effectiveness page recalculates from current-session records.
-- [ ] Switch between Demo workspace and My workspace and confirm that their temporary records do not mix.
-- [ ] Clear each workspace and confirm that the other workspace is unaffected.
-- [ ] Reload the page and confirm that both workspaces are empty again.
-- [ ] Check the browser's Network panel while adding records; record content should not be sent to an application API.
-- [ ] Check browser storage tools and confirm that no meeting records are being written to localStorage, sessionStorage or IndexedDB.
-- [ ] Check desktop, tablet and mobile layouts, including the navigation menu, forms, tables, dialogs and horizontal table scrolling.
-- [ ] Test keyboard focus, the skip link, Escape-to-close behaviour and reduced-motion preference.
-
-Suggested viewport checks: desktop (1366 × 768), tablet (768 × 1024), mobile (390 × 844) and a narrow phone (320 × 700).
-
-## Deployment
-
-The repository includes `wrangler.jsonc` and a GitHub Actions workflow at `.github/workflows/deploy-meetbrief.yml`.
-
-The workflow is configured to deploy when code is pushed to the `main` branch. It uses the Cloudflare GitHub Actions secrets below:
-
-- `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_ACCOUNT_ID`
-
-The workflow installs dependencies and runs the Wrangler deploy command. Before enabling or relying on automatic deployment:
-
-1. Confirm the repository's root-level layout matches `wrangler.jsonc` (`assets.directory` is `.`).
-2. Confirm the Worker name and D1 database binding in `wrangler.jsonc` are the intended Cloudflare resources.
-3. Confirm the GitHub Actions secrets are configured with the minimum required permissions.
-4. Run `npm test` locally and review the workflow result after a deployment.
-5. Open the deployed app and complete the manual acceptance checklist above.
-6. Check `/api/health` separately if you need to verify the configured D1 health check. A successful health response does not mean meeting records are being stored.
-
-A push to `main` can publish to the live Worker. Review changes and tests before pushing.
-
-## Security and production-readiness boundary
-
-MeetBrief is a prototype, not a hardened production application. Session-only handling reduces persistence, but it does not provide authentication, authorisation, tenant isolation, encryption at rest, secure collaboration, a backup system or a formal security assurance.
-
-Do not connect real customer or employee data to this version. Before changing the product into a persistent multi-user service, the architecture would need a separately designed and security-tested identity system, server-side authorisation, tenant isolation, data lifecycle controls, secure storage, backups, monitoring, incident handling, privacy documentation and an appropriate legal/compliance review.
-
-Do not describe the current prototype as an AI-powered meeting assistant with active AI features. The product name includes “AI”, but AI generation is disabled in this release.
-
-## Project status
-
-**Current scope:** session-only interactive demonstration.  
-**Initial data:** empty; no sample records are seeded.  
-**Record persistence:** none.  
-**AI processing:** disabled.  
-**Account access:** disabled.  
-**Production readiness:** not production-ready.
-
