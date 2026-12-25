@@ -764,44 +764,46 @@
   }
 
   function decisions() {
-    return `
-      ${header(
-        'DECISION MEMORY',
-        'Decision ledger',
-        'Keep a record of what was decided, why and when it should be reviewed.',
-        button('＋ Record decision', 'add-decision', true)
-      )}
+  return `
+    ${header(
+      'DECISION MEMORY',
+      'Decision ledger',
+      'Keep a record of what was decided, why and when it should be reviewed.'
+    )}
 
-      <section class="card">
-        <div class="panel" style="padding-bottom:8px">
-          ${panelHead(
-            'Recorded decisions',
-            `<span class="panel-subtitle">${state.decisions.length} entries</span>`
-          )}
-        </div>
-
-        <div class="toolbar">
-          <input
-            id="decision-search"
-            placeholder="Search decisions, owner or meeting"
-            aria-label="Search decisions"
-          >
-        </div>
-
-        <div id="decision-list">
-          ${
-            state.decisions.map(decisionCard).join('') ||
-            '<div class="empty-state">No decisions in this session yet.</div>'
-          }
-        </div>
-      </section>
-
-      <div class="notice">
-        Decision records exist only while this page remains open. This version
-        does not save records or provide multi-user approvals.
+    <section class="card">
+      <div class="panel decision-panel" style="padding-bottom:8px">
+        ${panelHead(
+          'Recorded decisions',
+          `<div class="decision-panel-actions">
+            <span class="panel-subtitle">${state.decisions.length} entries</span>
+            ${button('＋ Record decision', 'add-decision', true)}
+          </div>`
+        )}
       </div>
-    `;
-  }
+
+      <div class="toolbar">
+        <input
+          id="decision-search"
+          placeholder="Search decisions, owner or meeting"
+          aria-label="Search decisions"
+        >
+      </div>
+
+      <div id="decision-list">
+        ${
+          state.decisions.map(decisionCard).join('') ||
+          '<div class="empty-state">No decisions in this session yet.</div>'
+        }
+      </div>
+    </section>
+
+    <div class="notice">
+      Decision records exist only while this page remains open.
+      This version does not save records or provide multi-user approvals.
+    </div>
+  `;
+}
 
   function commitmentRow(action) {
     return `
