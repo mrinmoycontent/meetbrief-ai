@@ -764,46 +764,54 @@
   }
 
   function decisions() {
-  return `
-    ${header(
-      'DECISION MEMORY',
-      'Decision ledger',
-      'Keep a record of what was decided, why and when it should be reviewed.'
-    )}
+    return `
+      ${header(
+        'DECISION MEMORY',
+        'Decision ledger',
+        'Keep a record of what was decided, why and when it should be reviewed.'
+      )}
 
-    <section class="card">
-      <div class="panel decision-panel" style="padding-bottom:8px">
-        ${panelHead(
-          'Recorded decisions',
-          `<div class="decision-panel-actions">
-            <span class="panel-subtitle">${state.decisions.length} entries</span>
-            ${button('＋ Record decision', 'add-decision', true)}
-          </div>`
-        )}
+      <section class="card">
+        <div class="panel decision-panel" style="padding-bottom:8px">
+          <div
+            class="panel-heading"
+            style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px"
+          >
+            <h3>Recorded decisions</h3>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <span class="panel-subtitle">${state.decisions.length} entries</span>
+              <button
+                class="btn btn-primary"
+                type="button"
+                data-action="add-decision"
+                style="display:inline-flex;visibility:visible;opacity:1;position:relative;z-index:2"
+              >＋ Record decision</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input
+            id="decision-search"
+            placeholder="Search decisions, owner or meeting"
+            aria-label="Search decisions"
+          >
+        </div>
+
+        <div id="decision-list">
+          ${
+            state.decisions.map(decisionCard).join('') ||
+            '<div class="empty-state">No decisions in this session yet.</div>'
+          }
+        </div>
+      </section>
+
+      <div class="notice">
+        Decision records exist only while this page remains open. This version
+        does not save records or provide multi-user approvals.
       </div>
-
-      <div class="toolbar">
-        <input
-          id="decision-search"
-          placeholder="Search decisions, owner or meeting"
-          aria-label="Search decisions"
-        >
-      </div>
-
-      <div id="decision-list">
-        ${
-          state.decisions.map(decisionCard).join('') ||
-          '<div class="empty-state">No decisions in this session yet.</div>'
-        }
-      </div>
-    </section>
-
-    <div class="notice">
-      Decision records exist only while this page remains open.
-      This version does not save records or provide multi-user approvals.
-    </div>
-  `;
-}
+    `;
+  }
 
   function commitmentRow(action) {
     return `
