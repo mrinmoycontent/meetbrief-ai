@@ -2559,3 +2559,23 @@ body {
 #page-content:has(#decision-list) .head-actions {
   margin-bottom: 4px;
 }
+/* Decision Ledger action placement */
+.decision-panel .panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.decision-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.decision-panel-actions .btn {
+  flex-shrink: 0;
+}
