@@ -13,13 +13,12 @@
   />
   <meta name="referrer" content="no-referrer" />
   <title>MeetBrief AI — Session-only Demonstration</title>
-  <link rel="stylesheet" href="styles.css?v=20261224" />
+  <link rel="stylesheet" href="styles.css?v=20261225-decisionfix1" />
 </head>
 <body>
   <a class="skip-link" href="#page-content">Skip to main content</a>
 
   <div class="app-shell">
-    <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#overview" aria-label="MeetBrief home">
         <span class="brand-mark">mb</span>
@@ -29,7 +28,6 @@
         </span>
       </a>
 
-      <!-- Workspace menu -->
       <div class="workspace-area">
         <button
           class="workspace-switch"
@@ -55,36 +53,40 @@
         </div>
       </div>
 
-
-      <!-- Navigation -->
       <div class="nav-caption">WORKSPACE</div>
+
       <nav class="nav-list" id="main-nav" aria-label="Main navigation">
         <button class="nav-item active" type="button" data-page="overview">
           <span class="nav-symbol">▦</span>Overview
         </button>
+
         <button class="nav-item" type="button" data-page="meetings">
           <span class="nav-symbol">▤</span>Meetings
           <span class="nav-count" id="meeting-nav-count">0</span>
         </button>
+
         <button class="nav-item" type="button" data-page="decisions">
           <span class="nav-symbol">◇</span>Decision ledger
         </button>
+
         <button class="nav-item" type="button" data-page="commitments">
           <span class="nav-symbol">☷</span>Commitments
           <span class="nav-count" id="action-nav-count">0</span>
         </button>
+
         <button class="nav-item" type="button" data-page="risks">
           <span class="nav-symbol">△</span>Risk radar
         </button>
+
         <button class="nav-item" type="button" data-page="dependencies">
           <span class="nav-symbol">⇢</span>Dependencies
         </button>
+
         <button class="nav-item" type="button" data-page="effectiveness">
           <span class="nav-symbol">◷</span>Effectiveness
         </button>
       </nav>
 
-      <!-- Workspace information -->
       <div class="sidebar-bottom">
         <div class="sidebar-note">
           <span class="note-icon">i</span>
@@ -96,7 +98,6 @@
       </div>
     </aside>
 
-    <!-- Main content -->
     <main class="main-area">
       <header class="topbar">
         <button
@@ -107,34 +108,40 @@
           aria-expanded="false"
           aria-controls="sidebar"
         >☰</button>
+
         <div class="crumb">
           <span id="breadcrumb-workspace">Demo workspace</span>
           <b aria-hidden="true">/</b>
           <strong id="breadcrumb-page">Overview</strong>
         </div>
+
         <div class="topbar-right">
           <span class="save-indicator" aria-live="polite">Session only · not saved</span>
           <button class="topbar-help" id="help-button" type="button">Help &amp; privacy</button>
         </div>
       </header>
 
-      <!-- Demonstration notice -->
       <section class="prototype-banner" role="note" aria-labelledby="prototype-banner-title">
         <div class="prototype-banner-mark">DEMO</div>
+
         <div class="prototype-banner-content">
           <strong id="prototype-banner-title">Project demonstration only</strong>
           <p>MeetBrief is an experimental software prototype, not a production or commercial service. Use fictional information only. Do not enter real, sensitive or confidential records.</p>
         </div>
-        <button class="prototype-banner-link" type="button" data-action="help">Privacy &amp; limitations</button>
+
+        <button class="prototype-banner-link" type="button" data-action="help">
+          Privacy &amp; limitations
+        </button>
       </section>
 
-      <!-- Application views -->
       <div class="content-wrap" id="page-content" tabindex="-1"></div>
 
       <footer class="app-footer">
         <span>MEETBRIEF AI</span>
         <span>PROJECT DEMONSTRATION · SESSION-ONLY DATA</span>
-        <button type="button" data-action="help" class="footer-help">Privacy &amp; limitations</button>
+        <button type="button" data-action="help" class="footer-help">
+          Privacy &amp; limitations
+        </button>
       </footer>
     </main>
   </div>
@@ -142,6 +149,6 @@
   <div id="modal-root"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=20261224-session-only4" defer></script>
+  <script src="app.js?v=20261225-decisionfix1" defer></script>
 </body>
 </html>
