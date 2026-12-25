@@ -116,6 +116,10 @@ for (const route of [
   clickHandler({ target: new FakeElement(null, route) });
   assert(page.innerHTML.length > 100, 'Page did not render: ' + route);
   assert(elements.get('breadcrumb-page').textContent.length > 0);
+  if (route === 'decisions') {
+    assert(page.innerHTML.includes('＋ Record decision'), 'Decision Ledger Record decision button is missing.');
+    assert(page.innerHTML.includes('data-action=\"add-decision\"'), 'Decision Ledger button action is missing.');
+  }
 }
 
 console.log('MeetBrief session-only tests passed: no storage reads/writes, legacy keys removed, both workspaces empty, and all 8 views render.');
